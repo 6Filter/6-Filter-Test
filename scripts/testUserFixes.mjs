@@ -100,9 +100,12 @@ assert.match(form, /from ["']\.\.\/lib\/researchInputKey\.js["']/);
 for (const field of ["gapDerivation", "parityExceptions", "growthRoute", "growthArgument", "grammage"]) {
   assert.match(keySrc, new RegExp(field));
 }
-// Person-entered COGS/margin belong in the CN key; derived GST/MRP override stays out of the default path.
+// Person-entered COGS/margin belong in the CN key.
 assert.match(keySrc, /cogsAtScale/);
 assert.match(keySrc, /netMarginAtScale/);
+// Derived GST/MRP must stay out of the forceResearch key so Filter 4 does not re-roll.
+assert.doesNotMatch(keySrc, /\bmrpInr\b/);
+assert.doesNotMatch(keySrc, /\bgstRatePct\b/);
 assert.doesNotMatch(form, /AI analysis/);
 assert.match(form, /How the 10% volume-loss rule is met/);
 assert.match(form, /data-f4-block="web-check"/);
