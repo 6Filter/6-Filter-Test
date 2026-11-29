@@ -38,6 +38,7 @@
     "lib/orgRoster.js",
     "lib/propositionAccess.js",
     "lib/propositionsApi.js",
+    "lib/researchInputKey.js",
     "lib/researchFailureCopy.js",
     "lib/slackAuth.js",
     "lib/screenFeedback.js"
