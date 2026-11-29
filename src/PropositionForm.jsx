@@ -3181,10 +3181,15 @@ export default function PropositionForm({
       if (!isTechShiftRiskUnfilled(prev.f4?.techShiftRisk)) return prev;
       const seeded = normalizeTechShiftRisk(f4SuggestedRisk);
       if (!seeded?.dimensions) return prev;
-      return {
+      const next = {
         ...prev,
         f4: { ...(prev.f4 || {}), techShiftRisk: { ...seeded, aiSourced: true } },
       };
+      // Platform fill after load must not look like a person edit — rebase the Submit key.
+      if (prev.researchRunAt) {
+        queueMicrotask(() => setResearchKeyAtRun(researchInputKey(next)));
+      }
+      return next;
     });
     setAiSourced((prev) =>
       prev[sourcedPath("f4", "techShiftRisk")] === true
