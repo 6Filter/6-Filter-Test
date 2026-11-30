@@ -41,7 +41,8 @@
     "lib/researchInputKey.js",
     "lib/researchFailureCopy.js",
     "lib/slackAuth.js",
-    "lib/screenFeedback.js"
+    "lib/screenFeedback.js",
+    "lib/techShiftRiskFill.js"
   ],
   "words": [
     "src/AdminUsersPage.jsx\t${}-${}-${}",
