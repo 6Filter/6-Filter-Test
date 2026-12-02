@@ -42,7 +42,8 @@
     "lib/researchFailureCopy.js",
     "lib/slackAuth.js",
     "lib/screenFeedback.js",
-    "lib/techShiftRiskFill.js"
+    "lib/techShiftRiskFill.js",
+    "lib/skillScreenings.js"
   ],
   "words": [
     "src/AdminUsersPage.jsx\t${}-${}-${}",
