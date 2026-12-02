@@ -1,8 +1,10 @@
 /** Skill screenings: recording, visibility, Business Head decision. Scratch Postgres only. */
 import assert from "node:assert/strict";
 const url = process.env.TEST_DATABASE_URL || "";
-if (!/@(127\.0\.0\.1|localhost)[:/]/.test(url)) {
-  console.log("SKIP testSkillScreenings — TEST_DATABASE_URL is not a local scratch database");
+// Opt-in: this test clears org_roster and business_head_teams on the scratch database.
+// The regression suite must not run it against the shared local Postgres.
+if (process.env.RUN_SKILL_SCREENINGS !== "1" || !/@(127\.0\.0\.1|localhost)[:/]/.test(url)) {
+  console.log("SKIP testSkillScreenings — set RUN_SKILL_SCREENINGS=1 and a local TEST_DATABASE_URL");
   process.exit(0);
 }
 process.env.DATABASE_URL = url;
