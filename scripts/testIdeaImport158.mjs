@@ -85,23 +85,55 @@ await check("headers are plain: '<point> — your rating' / '— your view', and
 });
 
 await check("the rating columns have a Low / Medium / High drop-down; the view columns do not", async () => {
+  const buf = await buildImportTemplateBuffer();
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(await buildImportTemplateBuffer());
+  await wb.xlsx.load(buf);
   const ws = wb.getWorksheet("Ideas");
+  assert.equal(ws.actualRowCount, 2, "only the header and the example row exist, so Excel does not repair away later ideas");
   IMPORT_FIELDS.forEach((f, i) => {
     const dv = ws.getCell(3, i + 1).dataValidation;
+    const far = ws.getCell(202, i + 1).dataValidation;
     if (f.type === "risk") {
       assert.equal(dv?.type, "list", `${f.path} is a drop-down`);
       assert.match(String(dv.formulae[0]), /Low,Medium,High/);
+      assert.equal(far?.type, "list", `${f.path} still applies on the 200th idea row`);
     } else if (/\.pov$|MitigationResponses/.test(f.path)) {
       assert.ok(!dv, `${f.path} is free text`);
     }
   });
+  const JSZip = (await import("jszip")).default;
+  const zip = await JSZip.loadAsync(buf);
+  const xml = await zip.file("xl/worksheets/sheet1.xml").async("string");
+  const refs = [...xml.matchAll(/sqref="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(refs.length, IMPORT_FIELDS.filter((f) => f.type === "risk" || f.type === "number" || f.path === "f1.growthRoute").length);
+  const covered = new Set();
+  for (const ref of refs) {
+    assert.ok(!ref.includes(" "), `${ref} is one range`);
+    assert.equal(covered.has(ref), false, `${ref} is not repeated`);
+    covered.add(ref);
+  }
   const guide = wb.getWorksheet("Guide");
   const text = [];
   guide.eachRow((r) => text.push(r.values.slice(1).join("|")));
   assert.match(text.join("\n"), /Filter 4 has your rating/);
   assert.match(text.join("\n"), /Functional core stability — your rating\|Optional/);
+});
+
+await check("five idea rows in the template all come back", async () => {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await buildImportTemplateBuffer());
+  const ws = wb.getWorksheet("Ideas");
+  const nameCol = IMPORT_FIELDS.findIndex((s) => s.path === "name") + 1;
+  const catCol = IMPORT_FIELDS.findIndex((s) => s.path === "category") + 1;
+  for (let i = 0; i < 5; i += 1) {
+    ws.getCell(3 + i, nameCol).value = `Bulk idea ${i + 1}`;
+    ws.getCell(3 + i, catCol).value = "Hair oils";
+  }
+  const parsed = await parseSpreadsheetImport(Buffer.from(await wb.xlsx.writeBuffer()), "ideas.xlsx");
+  assert.deepEqual(
+    parsed.ideas.map((idea) => idea.fields.name),
+    ["Bulk idea 1", "Bulk idea 2", "Bulk idea 3", "Bulk idea 4", "Bulk idea 5"]
+  );
 });
 
 await check("a Log export carries the same columns, so an exported idea uploads back with its Filter 3 and 4 answers", async () => {

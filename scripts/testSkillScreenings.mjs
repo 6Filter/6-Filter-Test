@@ -1,8 +1,6 @@
 /** Skill screenings: recording, visibility, Business Head decision. Scratch Postgres only. */
 import assert from "node:assert/strict";
 const url = process.env.TEST_DATABASE_URL || "";
-// Opt-in: this test clears org_roster and business_head_teams on the scratch database.
-// The regression suite must not run it against the shared local Postgres.
 if (process.env.RUN_SKILL_SCREENINGS !== "1" || !/@(127\.0\.0\.1|localhost)[:/]/.test(url)) {
   console.log("SKIP testSkillScreenings — set RUN_SKILL_SCREENINGS=1 and a local TEST_DATABASE_URL");
   process.exit(0);
@@ -158,6 +156,54 @@ await assert.rejects(query(`DELETE FROM sf_idea_version WHERE idea_id=$1`,[s1.id
 await assert.rejects(query(`UPDATE sf_idea_version SET total=1 WHERE idea_id=$1`,[s1.ideaId]),/cannot be changed/);
 assert.equal((await query(`SELECT COUNT(*)::int n FROM sf_idea WHERE id=$1`,[s1.ideaId]))[0].n,1);
 
+// ---- Slack-code identity verification on a shared account (Slack stubbed) ----
+process.env.SLACK_BOT_TOKEN = "xoxb-test";
+const slackPosts = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, opts = {}) => {
+  const u = String(url);
+  const j = (o) => ({ ok: true, status: 200, headers: new Headers(), json: async () => o, text: async () => JSON.stringify(o) });
+  if (u.includes("users.lookupByEmail")) {
+    const em = new URL(u).searchParams.get("email");
+    if (em === "ghost@cavinkare.com") return j({ ok: false, error: "users_not_found" });
+    return j({ ok: true, user: { id: "U_" + em.split("@")[0], profile: { real_name: "Slack " + em } } });
+  }
+  if (u.includes("conversations.open")) return j({ ok: true, channel: { id: "D1" } });
+  if (u.includes("chat.postMessage")) { slackPosts.push(JSON.parse(opts.body).text); return j({ ok: true }); }
+  return realFetch(url, opts);
+};
+const sh2 = {id:"shared2",name:"CIA Shared",email:"claudecia2@cavinkare.com",role:"BM",team:"R&D"};
+await query(`INSERT INTO users (id,name,email,role,team) VALUES ('shared2','CIA Shared','claudecia2@cavinkare.com','BM','R&D') ON CONFLICT DO NOTHING`);
+const lastCode = () => slackPosts.at(-1).match(/code is (\d{6})/)[1];
+await rejects(run(sh2,"request_identity_code",{email:"bad"}), /valid/);
+const rq = await run(sh2,"request_identity_code",{email:"harshini.c@cavinkare.com"});
+assert.equal(rq.sent,true); assert.match(slackPosts.at(-1),/claudecia2@cavinkare.com/);
+await rejects(run(sh2,"verify_identity_code",{email:"harshini.c@cavinkare.com",code:"000000"}), /Invalid/);
+const ver = await run(sh2,"verify_identity_code",{email:"harshini.c@cavinkare.com",code:lastCode()});
+assert.equal(ver.verified,true); assert.equal(ver.name,"C Harshini"); assert.equal(ver.team,"R&D"); assert.ok(ver.identityToken);
+await rejects(run(sh2,"verify_identity_code",{email:"harshini.c@cavinkare.com",code:lastCode()}), /Invalid/); // single use
+const unknown = await run(sh2,"request_identity_code",{email:"ghost@cavinkare.com"}); // no leak, no DM
+assert.equal(unknown.sent,true);
+const n0 = slackPosts.length;
+const v1 = await run(sh2,"submit_idea",payload({proposition:"Verified idea",identityToken:ver.identityToken,submitterName:"Anyone Else",submitterTeam:"CIA"}));
+assert.equal(v1.identityBasis,"verified"); assert.equal(v1.submittedBy,"C Harshini"); assert.equal(v1.team,"R&D");
+// verified name/team win over typed ones; leads see it; peers and the bare shared account (as someone else) do not
+assert.equal(await seen(ig,v1.ideaId),true,"lead sees verified idea");
+assert.equal(await seen(nv,v1.ideaId),false,"unrelated person does not");
+assert.equal(((await listSkillIdeasForWeb(hc)).find(r=>r.ideaId===v1.ideaId)||{}).identityBasis,"verified");
+// the person, acting through the shared account, sees only their own line
+const mine = (await run(sh2,"list_my_ideas",{identityToken:ver.identityToken})).ideas.map(i=>i.ideaId);
+assert.ok(mine.includes(v1.ideaId)); assert.ok(!mine.includes(igIdea.ideaId));
+const prof2 = await run(sh2,"get_my_profile",{identityToken:ver.identityToken});
+assert.equal(prof2.email,"harshini.c@cavinkare.com");
+// a token only works on the account it was issued to
+await rejects(run(shared,"list_my_ideas",{identityToken:ver.identityToken}), /expired|verify/i);
+await rejects(run(sh2,"list_my_ideas",{identityToken:"nope"}), /verify/i);
+// versions: the verified person can add a version to their own idea through the shared account
+const vv2 = await run(sh2,"submit_idea",payload({ideaId:v1.ideaId,identityToken:ver.identityToken,scores:sc(14,12,12,12,12),total:62,verdict:"WATCH"}));
+assert.equal(vv2.version,2);
+await rejects(run(sh2,"submit_idea",payload({ideaId:v1.ideaId})), /not found/); // unverified shared account cannot edit a verified person's idea
+globalThis.fetch = realFetch;
 // untouched platform tables
 assert.equal((await query(`SELECT COUNT(*)::int n FROM propositions`))[0].n,0);
 console.log("skill screenings: all checks passed");

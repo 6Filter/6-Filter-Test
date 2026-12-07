@@ -98,7 +98,10 @@ export default function SkillIdeasLog() {
                   <td><strong>{r.proposition}</strong><br /><span className="log-sub">{r.division}</span></td>
                   <td>
                     {r.submittedBy}
-                    {r.identityBasis === "declared_unmatched" ? <span className="log-sub" title="Name not found in the roster"> (unverified)</span> : null}
+                    {r.identityBasis === "verified" ? <span title="Identity confirmed with a Slack code" style={{ color: "#1f7a3d" }}> ✓ verified</span> : null}
+                    {r.identityBasis === "declared_unmatched" || r.identityBasis === "declared_matched" ? (
+                      <span className="log-sub" title="Name was typed, not confirmed by a Slack code"> (not verified)</span>
+                    ) : null}
                   </td>
                   <td>{r.submittedTeam}</td>
                   <td style={{ color: VERDICT_COLOR[r.verdict], fontWeight: 600 }}>
