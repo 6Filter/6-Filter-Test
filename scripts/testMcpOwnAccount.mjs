@@ -268,7 +268,11 @@ check("an MCP access token lasts at most one hour", tokenJson.expires_in > 0 && 
 const memberToken = tokenJson.access_token;
 const listed = await rpc(memberToken, { jsonrpc: "2.0", id: 1, method: "tools/list" });
 const names = (listed.json?.result?.tools || []).map((tool) => tool.name);
-check("the tools are list, open, and verdict", names.join(",") === "list_ideas,open_idea,read_verdict");
+check(
+  "the tools are the skill screenings plus list, open, and verdict",
+  names.join(",") ===
+    "get_my_profile,get_directory,submit_idea,get_idea,list_my_ideas,list_pending_decisions,decide_watch,submit_filter6,get_filter6,list_ideas,open_idea,read_verdict"
+);
 const schemas = JSON.stringify(listed.json?.result?.tools || []);
 check("no tool asks for an API key", !/api[_-]?key|password|secret/i.test(schemas));
 
