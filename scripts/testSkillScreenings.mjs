@@ -14,7 +14,7 @@ const { initDb, query } = await import("../lib/db.js");
 const { callSkillTool } = await import("../lib/skillScreenings.js");
 await initDb();
 for (const t of ["sf_filter6","sf_decision","sf_idea_version","sf_idea"]) await query(`DROP TABLE IF EXISTS ${t}`);
-await query(`DELETE FROM org_roster`); await query(`DELETE FROM business_head_teams`); await query(`DELETE FROM users WHERE email LIKE '%@t.test'`);
+await query(`DELETE FROM org_roster`); await query(`DELETE FROM business_head_teams`); await query(`DELETE FROM users WHERE email LIKE '%@t.test' OR email IN ('ingersal@cavinkare.com','harshini.c@cavinkare.com','sanjai.s@cavinkare.com','kavitha.k@cavinkare.com','navin.d@cavinkare.com')`);
 const U = (id, name, role, team) => ({ id, name, email: `${id}@t.test`, role, team });
 const users = {
   owner: U("owner","Owner Ow","BM","R&D"), peer: U("peer","Peer Pe","BM","R&D"), other: U("other","Other Ot","BM","CIA"),
@@ -95,6 +95,41 @@ const p = await run(users.owner,"get_my_profile",{});
 assert.equal(p.team,"R&D"); assert.equal(p.orgRole,"MEMBER"); assert.equal(p.reportsTo.email,"lead@t.test"); assert.equal(p.businessHeads[0].email,"bh@t.test");
 const dir = await run(users.owner,"get_directory",{});
 assert.equal(dir.teams.length,18); assert.equal(dir.teams.find(t=>t.team==="Digital Marketing").businessHeads.length,0);
+
+
+
+// R&D as CavinKare really is: Kavitha leads; Ingarsal, Navin and Roopan report to her; Harshini and Sanjai report to Ingarsal.
+// The roster holds three tiers, so Harshini and Sanjai sit under Kavitha there. The R&D org chart carries the fourth link.
+for (const [id,name,email] of [["sr","Sridhar Rajam","sridhar.r@cavinkare.com"],["kv","K Kavitha","kavitha.k@cavinkare.com"],["ig","G Ingarsal","ingersal@cavinkare.com"],["hc","C Harshini","harshini.c@cavinkare.com"],["sj","Sanjai Kumar Sathiyamoorthy","sanjai.s@cavinkare.com"],["nv","Navin Kumar","navin.d@cavinkare.com"],["rp","Roopan D","roopan.d@cavinkare.com"]])
+  await query(`INSERT INTO users (id,name,email,role,team) VALUES ($1,$2,$3,'BM','R&D') ON CONFLICT (email) DO NOTHING`, [id,name,email]);
+await query(`INSERT INTO business_head_teams (email,team) VALUES ('sridhar.r@cavinkare.com','R&D') ON CONFLICT DO NOTHING`);
+await ro("sridhar.r@cavinkare.com","Sridhar Rajam","R&D","BUSINESS_HEAD",null);
+await ro("kavitha.k@cavinkare.com","K Kavitha","R&D","TEAM_LEAD","sridhar.r@cavinkare.com");
+for (const [e,n] of [["ingersal","G Ingarsal"],["navin.d","Navin Kumar"],["roopan.d","Roopan D"],["harshini.c","C Harshini"],["sanjai.s","Sanjai Kumar Sathiyamoorthy"]])
+  await ro(`${e}@cavinkare.com`,n,"R&D","MEMBER","kavitha.k@cavinkare.com");
+const mk = (email,name) => ({id:email.split("@")[0],name,email,role:"BM",team:"R&D"});
+const hc = mk("harshini.c@cavinkare.com","C Harshini"), ig = mk("ingersal@cavinkare.com","G Ingarsal"), nv = mk("navin.d@cavinkare.com","Navin Kumar"), kv = mk("kavitha.k@cavinkare.com","K Kavitha"), rp = mk("roopan.d@cavinkare.com","Roopan D"), sj = mk("sanjai.s@cavinkare.com","Sanjai Kumar Sathiyamoorthy"), sr = mk("sridhar.r@cavinkare.com","Sridhar Rajam");
+const hcIdea = await run(hc,"submit_idea",payload({proposition:"Harshini idea"}));
+const sjIdea = await run(sj,"submit_idea",payload({proposition:"Sanjai idea"}));
+const igIdea = await run(ig,"submit_idea",payload({proposition:"Ingarsal idea"}));
+const nvIdea = await run(nv,"submit_idea",payload({proposition:"Navin idea"}));
+const seen = async (u,id) => { try { await run(u,"get_idea",{ideaId:id}); return true; } catch { return false; } };
+assert.equal(await seen(ig,hcIdea.ideaId),true,"Ingarsal sees Harshini");
+assert.equal(await seen(ig,sjIdea.ideaId),true,"Ingarsal sees Sanjai");
+assert.equal(await seen(kv,hcIdea.ideaId),true,"Kavitha sees Harshini");
+assert.equal(await seen(kv,igIdea.ideaId),true,"Kavitha sees Ingarsal");
+assert.equal(await seen(kv,nvIdea.ideaId),true,"Kavitha sees Navin");
+assert.equal(await seen(sr,hcIdea.ideaId),true,"Sridhar sees all R&D");
+assert.equal(await seen(nv,hcIdea.ideaId),false,"Navin does not see Ingarsal's team");
+assert.equal(await seen(ig,nvIdea.ideaId),false,"Ingarsal does not see Navin's idea");
+assert.equal(await seen(rp,igIdea.ideaId),false,"Roopan does not see Ingarsal's");
+assert.equal(await seen(sj,hcIdea.ideaId),false,"Sanjai does not see Harshini's");
+assert.equal(await seen(hc,igIdea.ideaId),false,"Harshini does not see her lead's idea");
+const igList = (await run(ig,"list_my_ideas",{})).ideas.map(i=>i.ideaId);
+assert.ok(igList.includes(hcIdea.ideaId) && igList.includes(sjIdea.ideaId) && !igList.includes(nvIdea.ideaId));
+const prof = await run(ig,"get_my_profile",{});
+assert.equal(prof.reportsTo.email,"kavitha.k@cavinkare.com");
+
 
 // untouched platform tables
 assert.equal((await query(`SELECT COUNT(*)::int n FROM propositions`))[0].n,0);
