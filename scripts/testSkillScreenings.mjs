@@ -131,6 +131,33 @@ const prof = await run(ig,"get_my_profile",{});
 assert.equal(prof.reportsTo.email,"kavitha.k@cavinkare.com");
 
 
+// ---- shared account: one sign-in, several real people, name + team typed on the form ----
+const shared = {id:"shared",name:"CIA Shared",email:"claudecia@t.test",role:"BM",team:"R&D"};
+await query(`INSERT INTO users (id,name,email,role,team) VALUES ('shared','CIA Shared','claudecia@t.test','BM','R&D') ON CONFLICT DO NOTHING`);
+const s1 = await run(shared,"submit_idea",payload({proposition:"Shared A",submitterName:"harshini c",submitterTeam:"R&D"}));
+assert.equal(s1.identityBasis,"declared_matched"); assert.equal(s1.submittedBy,"C Harshini");
+const s2 = await run(shared,"submit_idea",payload({proposition:"Shared B",submitterName:"Someone Unknown",submitterTeam:"R&D"}));
+assert.equal(s2.identityBasis,"declared_unmatched"); assert.match(s2.identityNote,/not found in the roster/);
+const s3 = await run(shared,"submit_idea",payload({proposition:"Shared C"}));
+assert.equal(s3.identityBasis,"account");
+// named person's reporting line sees it; unrelated people do not; BH of the chosen team sees even unmatched
+assert.equal(await seen(ig,s1.ideaId),true,"Ingarsal (lead of Harshini) sees Harshini's shared-account idea");
+assert.equal(await seen(kv,s1.ideaId),true,"Kavitha sees it");
+assert.equal(await seen(nv,s1.ideaId),false,"Navin does not");
+assert.equal(await seen(rp,s1.ideaId),false,"Roopan does not");
+assert.equal(await seen(users.bh,s2.ideaId),true,"BH of R&D sees unmatched idea in R&D");
+assert.equal(await seen(nv,s2.ideaId),false,"unmatched idea not visible to peers");
+const { listSkillIdeasForWeb } = await import("../lib/skillScreenings.js");
+const igWeb = (await listSkillIdeasForWeb(ig)).find(r=>r.ideaId===s1.ideaId);
+assert.equal(igWeb.submittedBy,"C Harshini"); assert.equal(igWeb.submittedTeam,"R&D");
+assert.ok(!(await listSkillIdeasForWeb(nv)).some(r=>r.ideaId===s1.ideaId));
+assert.ok((await run(shared,"list_my_ideas",{submitterName:"C Harshini"})).ideas.every(i=>i.submittedBy==="C Harshini"));
+// zero data loss: records cannot be deleted or rewritten
+await assert.rejects(query(`DELETE FROM sf_idea WHERE id=$1`,[s1.ideaId]),/cannot be deleted/);
+await assert.rejects(query(`DELETE FROM sf_idea_version WHERE idea_id=$1`,[s1.ideaId]),/cannot be deleted/);
+await assert.rejects(query(`UPDATE sf_idea_version SET total=1 WHERE idea_id=$1`,[s1.ideaId]),/cannot be changed/);
+assert.equal((await query(`SELECT COUNT(*)::int n FROM sf_idea WHERE id=$1`,[s1.ideaId]))[0].n,1);
+
 // untouched platform tables
 assert.equal((await query(`SELECT COUNT(*)::int n FROM propositions`))[0].n,0);
 console.log("skill screenings: all checks passed");

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Download, FileDown, Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
+import SkillIdeasLog from "./SkillIdeasLog.jsx";
 import TextSizeControl, { TEXT_SIZE_DEFAULT, readStoredTextSize } from "./TextSizeControl.jsx";
 import {
   exportPropositionsToExcel,
@@ -580,6 +581,8 @@ export default function LogPage({
         )}
         .
       </p>
+
+      <SkillIdeasLog />
 
       <section className="log-card">
         <div className="log-card-head">
