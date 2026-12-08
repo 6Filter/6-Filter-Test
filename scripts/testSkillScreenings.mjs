@@ -262,6 +262,56 @@ await rejects(query(`DELETE FROM sf_idea WHERE id=$1`,[v1.ideaId]), /cannot be d
 await rejects(query(`DELETE FROM sf_idea_audit`), /cannot be deleted/);
 await rejects(query(`UPDATE sf_idea_version SET verdict='GO' WHERE idea_id=$1`,[v1.ideaId]), /cannot be changed/);
 await rejects(deleteSkillIdeaForWeb(adminU, v1.ideaId), /not found/i);
+// in-chat logs and stats view: same visibility as the platform page, small note for Claude, data for the view
+{
+  const { callSkillTool, SKILL_TOOLS } = await import("../lib/skillScreenings.js");
+  assert.ok(SKILL_TOOLS.some((t) => t.name === "open_logs_view" && t._meta?.ui?.resourceUri === "ui://six-filter-test/logs.html"));
+  for (const who of [users.peer, users.bh, users.admin]) {
+    const web = await listSkillIdeasForWeb(who);
+    const out = await run(who, "open_logs_view", {});
+    assert.ok(out.__ui, "view payload present");
+    assert.equal(out.__ui.matching, web.length, "same ideas as the platform page");
+    assert.deepEqual(new Set(out.__ui.ideas.map((i) => i.id)), new Set(web.map((i) => i.ideaId)));
+    assert.equal(out.__ui.stats.total, web.length);
+    assert.equal(out.__ui.stats.go + out.__ui.stats.watch + out.__ui.stats.nogo, web.length);
+    assert.ok(!JSON.stringify(out.note || "").includes("reportMarkdown"));
+  }
+  const st = await run(users.admin, "open_logs_view", { view: "stats", verdict: "GO" });
+  assert.equal(st.__ui.view, "stats"); assert.ok(st.__ui.ideas.every((i) => i.v === "GO"));
+  // first screen: verify, then menu; stats carry insights and a hierarchy tree
+  const h0 = await run(users.peer, "open_home", {});
+  assert.equal(h0.__ui.view, "verify");
+  const h1 = await run(sh2, "open_home", { identityToken: ver.identityToken });
+  assert.equal(h1.__ui.view, "menu"); assert.ok(h1.__ui.me.name && h1.__ui.me.email, "name and email shown");
+  assert.ok(SKILL_TOOLS.some((t) => t.name === "open_home" && t._meta?.ui?.resourceUri === "ui://six-filter-test/logs.html"));
+  const sa = (await run(users.admin, "open_logs_view", { view: "stats" })).__ui.stats;
+  assert.ok(Array.isArray(sa.insights) && sa.insights.length >= 1);
+  assert.ok(Array.isArray(sa.hierarchy));
+  const sumTop = sa.hierarchy.reduce((x, n) => x + n.n, 0);
+  assert.equal(sumTop, sa.total, "every visible idea sits somewhere in the hierarchy exactly once");
+  const sp = (await run(users.peer, "open_logs_view", { view: "stats" })).__ui.stats;
+  assert.equal(sp.hierarchy.reduce((x, n) => x + n.n, 0), sp.total);
+  const lim = await run(users.admin, "open_logs_view", { limit: 20 });
+  assert.ok(lim.__ui.shown <= 20);
+}
+// downloads: built on the server, same visibility rules as the page
+{
+  const { handleSkillIdeas } = await import("../lib/skillIdeasApi.js");
+  const call = async (user, method, url, body) => {
+    const chunks = []; const hdr = {};
+    const req = { method, url, user, on(ev, fn) { if (ev === "data" && body) fn(JSON.stringify(body)); if (ev === "end") fn(); return this; }, destroy() {} };
+    const res = { statusCode: 0, setHeader: (k, v) => { hdr[k] = v; }, end: (b) => chunks.push(b), locals: {} };
+    await handleSkillIdeas(req, res);
+    return { status: res.statusCode, hdr, body: Buffer.concat(chunks.map((c) => Buffer.from(c))) };
+  };
+  const id = (await listSkillIdeasForWeb(users.peer))[0].ideaId;
+  const a = await call(users.peer, "GET", `/api/skill-ideas?id=${id}&download=output`);
+  assert.equal(a.status, 200); assert.equal(a.body.subarray(0, 4).toString(), "%PDF"); assert.match(a.hdr["Content-Disposition"], /attachment; filename=".*output\.pdf"/);
+  assert.equal((await call(users.peer, "GET", `/api/skill-ideas?id=${id}&download=inputs-xlsx`)).status, 200);
+  assert.equal((await call(users.bh, "GET", `/api/skill-ideas?id=${id}&download=inputs`)).status, 200);
+  assert.notEqual((await call(users.other || users.admin, "GET", `/api/skill-ideas?id=${id}&download=bad`)).status, 200);
+  assert.equal((await call(users.peer, "POST", "/api/skill-ideas", { download: "month-output", ids: [id], month: "2026-12" })).status, 403, "month export is admin only");
+}
 globalThis.fetch = realFetch;
 // untouched platform tables
 assert.equal((await query(`SELECT COUNT(*)::int n FROM propositions`))[0].n,0);

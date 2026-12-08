@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6 Filters Test - logs and stats</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--card:#faf8f3;--bd:#d9d2c3;--tx:#222;--mu:#6b6558;--ac:#8a4b1f;--go:#1f7a3d;--wa:#b7791f;--ng:#b3261e;--in:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#1f1d1a;--card:#2a2723;--bd:#4a453d;--tx:#efeae0;--mu:#a79f90;--ac:#e0a070;--go:#5cc27f;--wa:#e0b050;--ng:#ff8a80;--in:#1f1d1a}}
+*{box-sizing:border-box}body{margin:0;padding:8px;background:transparent;color:var(--tx);font:13px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+h1{font-size:15px;margin:0}.sub{color:var(--mu);font-size:12px;margin:2px 0 8px}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
+.tabs button,.pill,.btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:5px 12px;font:inherit;cursor:pointer}
+.tabs button.on,.pill.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+input,select{background:var(--in);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:5px 8px;font:inherit;max-width:100%}
+input.q{flex:1;min-width:140px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;color:var(--mu);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--bd)}
+td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{cursor:pointer}tr.row:hover td{background:var(--card)}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;color:#fff}
+.GO{background:var(--go)}.WATCH{background:var(--wa)}.NO-GO{background:var(--ng)}
+.chip{display:inline-block;border:1px solid var(--bd);border-radius:999px;padding:0 7px;font-size:11px;color:var(--mu);margin:2px 3px 0 0}
+.chip.up{color:var(--wa);border-color:var(--wa)}.mu{color:var(--mu);font-size:11px}
+.seg{display:flex;gap:2px}.seg i{display:block;width:16px;height:5px;border-radius:3px}.g{background:var(--go)}.y{background:var(--wa)}.r{background:var(--ng)}
+.det td{background:var(--card)}.det .acts{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}.btn{font-size:12px;padding:3px 10px}.btn.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 10px}.card b{font-size:20px;display:block}.card span{color:var(--mu);font-size:11px}
+.sec{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:10px}.sec h3{margin:0 0 6px;font-size:13px}
+.hb{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:12px}.hb .l{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb .t{flex:1;display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bd)}.hb .n{width:78px;text-align:right;color:var(--mu)}
+.note{color:var(--mu);font-size:12px;padding:10px 0}
+.menu3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
+.mc{text-align:left;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;padding:14px;font:inherit;cursor:pointer}.mc:hover{border-color:var(--ac)}.mc b{display:block;font-size:15px;margin-bottom:4px}.mc span{color:var(--mu);font-size:12px}
+.ins{margin:0;padding-left:18px}.ins li{margin:4px 0}
+.tree,.tree ul{list-style:none;margin:0;padding-left:16px}.tree{padding-left:0}.tree summary{cursor:pointer;padding:4px 0}.tree .nm{font-weight:600}.tree .you{color:var(--ac);font-weight:700}
+.tree .mb{display:inline-flex;width:70px;height:8px;border-radius:4px;overflow:hidden;background:var(--bd);vertical-align:middle;margin:0 6px}.tree .mb i{display:block;height:100%}
+.tree li.leaf{padding:4px 0}
+@media(max-width:620px){.hide-s{display:none}}
+</style></head><body>
+<div class="top"><div><h1>6 Filters Test: <span id="ttl">Logs</span></h1><div class="sub" id="who">Loading...</div></div>
+<div class="tabs" id="tabs"><button id="tm">Menu</button> <button id="tl" class="on">Logs</button> <button id="ts">Stats</button></div></div>
+<div id="app"><div class="note">Loading your ideas...</div></div>
+<script>
+let D=null,tab="logs",pill="ALL",open=null;const F={q:"",team:"",month:"",by:"",cat:"",scope:"all"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pc=r=>r.m?Math.round(r.t/r.m*100):0;
+const mon=d=>d?String(d).slice(0,7):"";
+const tone=s=>s>=14?"g":s>=10?"y":"r";
+const rsText=r=>r.rs>0?(r.rs+" resubmission"+(r.rs===1?"":"s")):"No resubmission";
+const chText=r=>r.rs>0?((r.sc>0?"Score up "+r.sc:r.sc<0?"Score down "+Math.abs(r.sc):"Score unchanged")+" after "+r.rs+" resubmission"+(r.rs===1?"":"s")):"";
+const bhText=r=>r.bh==="awaiting_business_head"?"Waiting for business head":r.bh&&r.bh!=="skill"?"Decided by business head":"Not needed";
+function uniq(k){return [...new Set(D.ideas.map(r=>k(r)).filter(Boolean))].sort()}
+function base(){const q=F.q.toLowerCase();return D.ideas.filter(r=>(F.scope==="all"||(F.scope==="mine"&&r.mine))&&(!F.team||r.team===F.team)&&(!F.by||r.by===F.by)&&(!F.month||mon(r.at)===F.month)&&(!F.cat||r.cat===F.cat)&&(!q||[r.p,r.by,r.team,r.div,r.cat,r.v].join(" ").toLowerCase().includes(q)))}
+function opts(list,cur,all){return '<option value="">'+all+'</option>'+list.map(x=>'<option'+(x===cur?" selected":"")+' value="'+esc(x)+'">'+esc(x)+'</option>').join("")}
+function logs(){
+ const b=base();const c={ALL:b.length,GO:0,WATCH:0,"NO-GO":0,BH:0,RS:0};
+ b.forEach(r=>{c[r.v]=(c[r.v]||0)+1;if(r.bh==="awaiting_business_head")c.BH++;if(r.rs>0)c.RS++});
+ const shown=b.filter(r=>pill==="ALL"||(pill==="BH"?r.bh==="awaiting_business_head":pill==="RS"?r.rs>0:r.v===pill));
+ const P=[["ALL","Ideas submitted"],["GO","GO"],["NO-GO","NO-GO"],["WATCH","WATCH"],["BH","Waiting for business head"],["RS","Resubmitted"]];
+ let h='<div class="bar"><input class="q" id="q" placeholder="Search name, team or idea" value="'+esc(F.q)+'">'
+  +'<select id="scope"><option value="all">All I can see</option><option value="mine"'+(F.scope==="mine"?" selected":"")+'>Mine</option></select>'
+  +'<select id="team">'+opts(uniq(r=>r.team),F.team,"All teams")+'</select>'
+  +'<select id="month">'+opts(uniq(r=>mon(r.at)).reverse(),F.month,"All months")+'</select>'
+  +'<select id="by">'+opts(uniq(r=>r.by),F.by,"All submitters")+'</select>'
+  +'<select id="cat">'+opts(uniq(r=>r.cat),F.cat,"All categories")+'</select></div>'
+  +'<div class="bar">'+P.map(([k,l])=>'<button class="pill'+(pill===k?" on":"")+'" data-p="'+k+'">'+l+" "+(c[k]||0)+"</button>").join("")+'</div>';
+ if(D.truncated)h+='<div class="note">Showing the latest '+D.shown+' of '+D.matching+' ideas. Ask Claude to narrow it by team, month or verdict.</div>';
+ if(!shown.length)return h+'<div class="note">No ideas match.</div>';
+ h+='<table><thead><tr><th>Status</th><th>Proposition</th><th class="hide-s">Team</th><th class="hide-s">Created by</th><th>Filters</th><th class="hide-s">Submitted</th></tr></thead><tbody>';
+ shown.forEach(r=>{
+  h+='<tr class="row" data-id="'+esc(r.id)+'"><td><span class="tag '+r.v+'">'+r.v+'</span><div class="mu">Score '+pc(r)+'%</div><span class="chip">'+rsText(r)+'</span>'+(r.rs>0?'<span class="chip up">'+esc(chText(r))+'</span>':'')+'</td>'
+   +'<td><b>'+esc(r.p||"Untitled idea")+'</b><div class="mu">'+esc(r.cat)+(r.div?" - "+esc(r.div):"")+'</div></td>'
+   +'<td class="hide-s">'+esc(r.team)+'</td><td class="hide-s">'+esc(r.by)+'<div class="mu">'+bhText(r)+'</div></td>'
+   +'<td><div class="seg" title="'+r.fs.map((s,i)=>"F"+(i+1)+": "+s+"/20").join("  ")+'">'+r.fs.map(s=>'<i class="'+tone(s)+'"></i>').join("")+'</div><div class="mu">'+r.t+" / "+r.m+'</div></td>'
+   +'<td class="hide-s mu">'+esc(String(r.at||"").slice(0,10))+'</td></tr>';
+  if(open===r.id){
+   const u=D.origin+"/api/skill-ideas?id="+encodeURIComponent(r.id)+"&download=";
+   h+='<tr class="det"><td colspan="6"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
+    +(r.fs.length?'<div class="mu">'+r.fs.map((s,i)=>"F"+(i+1)+" "+s+"/20").join("  |  ")+'</div>':'')
+    +(r.trail.length>1?'<div style="margin-top:4px"><b>'+esc(chText(r))+'</b><div class="mu">'+esc(r.trail.join("  ->  "))+'</div></div>':'')
+    +'<div class="acts"><button class="btn p" data-a="open" data-id="'+esc(r.id)+'">Open in chat</button>'
+    +(r.mine?'<button class="btn" data-a="resub" data-id="'+esc(r.id)+'">Resubmit</button>':'')
+    +'<button class="btn" data-a="link" data-u="'+esc(u+"output")+'">Output PDF</button>'
+    +'<button class="btn" data-a="link" data-u="'+esc(u+"inputs")+'">Inputs PDF</button>'
+    +'<button class="btn" data-a="link" data-u="'+esc(u+"inputs-xlsx")+'">Inputs Excel</button></div>'
+    +'<div class="mu" style="margin-top:4px">PDF and Excel open in your browser. If asked, sign in to the platform once.</div></td></tr>';
+  }
+ });
+ return h+"</tbody></table>";
+}
+function bars(list,label){
+ if(!list.length)return '<div class="note">Nothing yet.</div>';
+ const mx=Math.max(...list.map(x=>x.n));
+ return list.map(x=>'<div class="hb"><span class="l" title="'+esc(x.key)+'">'+esc(x.key)+'</span><span class="t" style="width:'+Math.max(6,x.n/mx*100)+'%;flex:none;max-width:60%"><i style="background:var(--go);width:'+(x.n?x.go/x.n*100:0)+'%"></i><i style="background:var(--wa);width:'+(x.n?x.watch/x.n*100:0)+'%"></i><i style="background:var(--ng);width:'+(x.n?x.nogo/x.n*100:0)+'%"></i></span><span class="n">'+x.n+" - avg "+x.avg+'%</span></div>').join("");
+}
+function tnode(n,depth){
+ const line='<span class="nm'+(n.you?' you':'')+'">'+esc(n.name)+(n.you?" (you)":"")+'</span> <span class="mu">'+esc([n.role,n.team].filter(Boolean).join(" - "))+'</span> '
+  +'<span class="mb" title="GO '+n.go+', WATCH '+n.watch+', NO-GO '+n.nogo+'"><i style="background:var(--go);width:'+(n.n?n.go/n.n*100:0)+'%"></i><i style="background:var(--wa);width:'+(n.n?n.watch/n.n*100:0)+'%"></i><i style="background:var(--ng);width:'+(n.n?n.nogo/n.n*100:0)+'%"></i></span>'
+  +'<span class="mu">'+n.n+" idea"+(n.n===1?"":"s")+(n.kids.length?" ("+n.own+" own)":"")+" - GO "+n.go+" - WATCH "+n.watch+" - NO-GO "+n.nogo+" - avg "+n.avg+"%</span>";
+ if(!n.kids.length)return '<li class="leaf">'+line+'</li>';
+ return '<li><details'+(depth<2?" open":"")+'><summary>'+line+'</summary><ul>'+n.kids.map(k=>tnode(k,depth+1)).join("")+'</ul></details></li>';
+}
+function stats(){
+ const s=D.stats;
+ const card=(v,l)=>'<div class="card"><b>'+v+'</b><span>'+l+'</span></div>';
+ let h='<div class="sec"><h3>Key insights</h3><ul class="ins">'+(s.insights||[]).map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul></div>';
+ h+='<div class="cards">'+card(s.total,"Ideas screened")+card(s.go,"GO")+card(s.watch,"WATCH")+card(s.nogo,"NO-GO")+card(s.goRate+"%","GO rate")+card(s.avgScore+"%","Average score")+card(s.awaitingBH,"Waiting for business head")+card(s.resub.ideas,"Resubmitted ideas")+'</div>';
+ h+='<div class="sec"><h3>Average score per filter (out of 20)</h3>'+["F1 Success and growth","F2 Net margin","F3 Price resilient","F4 Survives shifts","F5 Revenue target"].map((n,i)=>'<div class="hb"><span class="l" style="width:150px">'+n+'</span><span class="t"><i style="background:var(--'+(s.filterAvg[i]>=14?"go":s.filterAvg[i]>=10?"wa":"ng")+');width:'+s.filterAvg[i]/20*100+'%"></i></span><span class="n">'+s.filterAvg[i]+'</span></div>').join("")+'</div>';
+ h+='<div class="sec"><h3>Resubmissions</h3><div class="mu">'+(s.resub.ideas?s.resub.ideas+" idea"+(s.resub.ideas===1?"":"s")+" resubmitted: "+s.resub.improved+" improved, "+s.resub.reachedGo+" now GO. Average change: "+(s.resub.avgGain>=0?"+":"")+s.resub.avgGain+" points.":"No idea has been resubmitted yet.")+'</div></div>';
+ h+='<div class="sec"><h3>By month</h3>'+bars(s.byMonth)+'</div><div class="sec"><h3>By team</h3>'+bars(s.byTeam)+'</div><div class="sec"><h3>By category</h3>'+bars(s.byCategory)+'</div><div class="sec"><h3>By division</h3>'+bars(s.byDivision)+'</div>';
+ h+='<div class="sec"><h3>Hierarchy view</h3><div class="mu" style="margin-bottom:6px">Ideas by reporting line, for the people you may see. Each line shows the ideas under that person (their own and their team\'s), with GO, WATCH, NO-GO and the average score.</div>'
+  +((s.hierarchy||[]).length?'<ul class="tree">'+s.hierarchy.map(n=>tnode(n,0)).join("")+'</ul>':'<div class="note">No ideas to show yet.</div>')+'</div>';
+ h+='<div class="mu">Green is GO, amber WATCH, red NO-GO. Average is the mean score out of 100.</div>';
+ return h;
+}
+const V={email:"",sent:false,busy:false,msg:""};
+function verifyHtml(){
+ return '<div class="sec"><h3>Verify your email</h3><p class="mu" style="margin:0 0 8px">Enter your CavinKare work email. A one-time code is sent to you on Slack. This confirms who you are and fills in your name and team, so your ideas, logs and stats are yours.</p>'
+  +'<div class="bar"><input id="em" type="email" class="q" placeholder="name@cavinkare.com" value="'+esc(V.email)+'" autocomplete="email"><button class="btn p" id="vsend"'+(V.busy?" disabled":"")+'>'+(V.sent?"Send a new code":"Send code")+'</button></div>'
+  +(V.sent?'<p class="mu" style="margin:6px 0">Now type the 6-digit code from Slack.</p><div class="bar"><input id="cd" class="q" inputmode="numeric" maxlength="6" placeholder="6-digit code"><button class="btn p" id="vver">Verify</button></div>':'')
+  +'<div class="mu" id="vmsg">'+esc(V.msg)+'</div></div>';
+}
+function menuHtml(){
+ const m=D.me;
+ return '<div class="sec"><b>Verified</b> <span class="mu">'+esc([m.name,m.team,m.email,m.role].filter(Boolean).join(" - "))+'</span></div>'
+  +'<div class="menu3"><button class="mc" data-go="submit"><b>1. Submit an idea</b><span>Start with the input form. Claude researches it and scores it against the 6 Filters.</span></button>'
+  +'<button class="mc" data-go="logs"><b>2. Logs</b><span>The ideas you submitted. Team leads see their team, Business Heads their division, with score and verdict.</span></button>'
+  +'<button class="mc" data-go="stats"><b>3. Stats</b><span>Insights on the ideas, followed by the hierarchy view.</span></button></div>';
+}
+function render(){
+ if(!D){return}
+ $("tabs").style.display=(D.view==="logs"||D.view==="stats")?"":"none";
+ if(D.view==="verify"){$("ttl").textContent="Verify your email";$("who").textContent="";$("app").innerHTML=verifyHtml();return size()}
+ if(D.view==="menu"){$("ttl").textContent="Menu";$("who").textContent="";$("app").innerHTML=menuHtml();return size()}
+ $("who").textContent=D.me.name?(D.me.name+(D.me.team?" - "+D.me.team:"")+(D.me.canSeeAll?" - sees all ideas":"")+(D.me.verified?"":" - not verified by Slack code")):"";
+ $("ttl").textContent=tab==="logs"?"Logs":"Stats";
+ $("tl").className=tab==="logs"?"on":"";$("ts").className=tab==="stats"?"on":"";
+ const keep=document.activeElement&&document.activeElement.id==="q";
+ $("app").innerHTML=tab==="logs"?logs():stats();
+ if(keep&&$("q")){const q=$("q");q.focus();q.setSelectionRange(q.value.length,q.value.length)}
+ size();
+}
+document.addEventListener("input",e=>{if(e.target.id==="q"){F.q=e.target.value;render()}if(e.target.id==="em")V.email=e.target.value.trim()});
+document.addEventListener("change",e=>{const id=e.target.id;if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}});
+document.addEventListener("click",async e=>{
+ const t=e.target.closest("button,tr.row");if(!t)return;
+ if(t.id==="tm"){say("Show the menu.");return}
+ if(t.id==="vsend"){
+  const ok=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(V.email);
+  if(!ok){V.msg="Enter a valid work email first.";return render()}
+  V.sent=true;V.msg="Code requested. Claude is sending it to you on Slack; it works for 10 minutes.";render();
+  await say("Verify my email: "+V.email+". Please send me the one-time code on Slack.");return}
+ if(t.id==="vver"){
+  const code=($("cd")||{}).value||"";
+  if(!/^\d{6}$/.test(code.trim())){V.msg="The code has 6 digits.";return render()}
+  V.msg="Verifying...";render();
+  await say("My verification code for "+V.email+" is "+code.trim()+". Please verify me.");return}
+ if(t.dataset.go==="submit"){say("Submit an idea: open the input form for me.");return}
+ if(t.dataset.go==="logs"){say("Show my logs.");return}
+ if(t.dataset.go==="stats"){say("Show my stats.");return}
+ if(t.id==="tl"){tab="logs";return render()}if(t.id==="ts"){tab="stats";return render()}
+ if(t.dataset.p){pill=t.dataset.p;return render()}
+ if(t.dataset.a==="open"){say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.');return}
+ if(t.dataset.a==="resub"){say('Resubmit my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+').');return}
+ if(t.dataset.a==="link"){try{await req("ui/open-link",{url:t.dataset.u},4000)}catch(x){window.open(t.dataset.u,"_blank")}return}
+ if(t.classList.contains("row")){open=open===t.dataset.id?null:t.dataset.id;render()}
+});
+/* ---- MCP Apps host bridge (postMessage JSON-RPC) ---- */
+let nid=1;const pend=new Map();
+function req(method,params,ms){return new Promise((ok,no)=>{const id=nid++;pend.set(id,{ok,no});parent.postMessage({jsonrpc:"2.0",id,method,params},"*");setTimeout(()=>{if(pend.has(id)){pend.delete(id);no(new Error("timeout"))}},ms||5000)})}
+function note(method,params){parent.postMessage({jsonrpc:"2.0",method,params:params||{}},"*")}
+async function say(text){try{await req("ui/message",{role:"user",content:{type:"text",text}},8000)}catch(e){}}
+function take(p){
+ let d=p&&p.structuredContent;
+ if(!d&&p&&p.content){for(const c of p.content){if(c.type==="text"){try{const j=JSON.parse(c.text);if(j&&(j.ideas||j.view))d=j}catch(e){}}}}
+ if(d&&(d.view==="verify"||d.view==="menu")){D=d;render();return}
+ if(d&&d.ideas){D=d;tab=d.view==="stats"?"stats":"logs";if(d.filters&&d.filters.team)F.team=d.filters.team;render()}
+}
+window.addEventListener("message",e=>{const m=e.data;if(!m||m.jsonrpc!=="2.0")return;
+ if(m.method){
+  if(m.method==="ui/notifications/tool-result")take(m.params);
+  if(m.id!=null&&m.method==="ui/resource-teardown")parent.postMessage({jsonrpc:"2.0",id:m.id,result:{}},"*");
+  return}
+ if(m.id!=null&&pend.has(m.id)){const p=pend.get(m.id);pend.delete(m.id);m.error?p.no(new Error(m.error.message||"error")):p.ok(m.result||{})}});
+async function init(){
+ const p={protocolVersion:"2026-01-26",appInfo:{name:"six-filter-logs",version:"1.0.0"},appCapabilities:{}};
+ try{await req("ui/initialize",p,2500)}catch(e){try{await req("initialize",{...p,capabilities:{},clientInfo:p.appInfo},2500)}catch(e2){}}
+ note("ui/notifications/initialized");size()}
+function size(){note("ui/notifications/size-changed",{width:Math.ceil(document.documentElement.scrollWidth),height:Math.ceil(document.documentElement.scrollHeight)})}
+new ResizeObserver(()=>size()).observe(document.body);
+init();
+</script></body></html>

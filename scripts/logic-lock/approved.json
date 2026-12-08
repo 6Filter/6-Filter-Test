@@ -45,7 +45,10 @@
     "lib/techShiftRiskFill.js",
     "lib/ideaImport.js",
     "lib/skillIdeasApi.js",
+    "lib/skillIdeaDownloads.js",
     "lib/skillInputForm.js",
+    "lib/skillLogsView.html",
+    "lib/skillLogsView.js",
     "lib/skillScreenings.js",
     "src/SkillIdeasLog.jsx"
   ],
@@ -746,6 +749,24 @@
     "src/exportSkillIdeaPdf.jsx\tresubmission",
     "src/exportSkillIdeaPdf.jsx\ts",
     "src/exportSkillIdeaPdf.jsx\tv${}: ${} ${}",
-    "src/exportSkillIdeaPdf.jsx\t→"
+    "src/exportSkillIdeaPdf.jsx\t→",
+    "src/SkillIdeasLog.jsx\t${} resubmission${}",
+    "src/SkillIdeasLog.jsx\t/api/skill-ideas?id=${}&download=${}",
+    "src/SkillIdeasLog.jsx\t6-filter-${}-${}",
+    "src/SkillIdeasLog.jsx\tContent-Disposition",
+    "src/SkillIdeasLog.jsx\tContent-Type",
+    "src/SkillIdeasLog.jsx\tDownload the Go/No-Go output as a PDF",
+    "src/SkillIdeasLog.jsx\tDownload the entered inputs as a PDF",
+    "src/SkillIdeasLog.jsx\tDownload the entered inputs as an Excel file",
+    "src/SkillIdeasLog.jsx\tNo resubmission",
+    "src/SkillIdeasLog.jsx\tPOST",
+    "src/SkillIdeasLog.jsx\tapplication/json",
+    "src/SkillIdeasLog.jsx\tinputs",
+    "src/SkillIdeasLog.jsx\tinputs-xlsx",
+    "src/SkillIdeasLog.jsx\tmonth-inputs",
+    "src/SkillIdeasLog.jsx\tmonth-inputs-xlsx",
+    "src/SkillIdeasLog.jsx\tmonth-output",
+    "src/SkillIdeasLog.jsx\tnone",
+    "src/SkillIdeasLog.jsx\toutput"
   ]
 }

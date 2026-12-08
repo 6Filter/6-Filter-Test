@@ -3,12 +3,6 @@ import { Download, FileDown, Loader2, RefreshCw, Search, Trash2 } from "lucide-r
 import * as XLSX from "xlsx";
 import { CATEGORY_GROUPS, rowCategoryGroup } from "../lib/categoryGroup.js";
 import { SUBMITTER_DEPARTMENTS } from "../lib/propositionFields.js";
-import {
-  exportSkillInputsPdf,
-  exportSkillMonthInputsPdf,
-  exportSkillMonthOutputPdf,
-  exportSkillOutputPdf,
-} from "./exportSkillIdeaPdf.jsx";
 
 const monthOf = (iso) => (iso ? String(iso).slice(0, 7) : "");
 const monthLabel = (k) => {
@@ -17,7 +11,6 @@ const monthLabel = (k) => {
 };
 const tone = (s) => (s >= 14 ? "pass" : s >= 10 ? "review" : "fail");
 const safe = (s) => String(s || "idea").replace(/[^A-Za-z0-9]+/g, "_").slice(0, 60);
-const flat = (v) => (v == null ? "" : typeof v === "string" ? v : JSON.stringify(v));
 const mgrReview = (r) =>
   r.verdictBasis === "awaiting_business_head" ? "Waiting for business head" : r.verdictBasis && r.verdictBasis !== "skill" ? "Decided by business head" : "Not needed";
 
@@ -54,7 +47,6 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const [month, setMonth] = useState("");
   const [cat, setCat] = useState("");
   const [busy, setBusy] = useState("");
-  const [detail, setDetail] = useState({});
   const [confirm, setConfirm] = useState(null);
   const [typed, setTyped] = useState("");
 
@@ -102,14 +94,6 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const monthRows = useMemo(() => (month ? shown : []), [shown, month]);
   const filtered = Boolean(query.trim() || team || person || month || cat || status !== "ALL" || scope !== "all");
 
-  const fetchDetail = async (id) => {
-    if (detail[id]) return detail[id];
-    const r = await fetch(`/api/skill-ideas?id=${encodeURIComponent(id)}`, { credentials: "include" });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || "Could not load the idea.");
-    setDetail((d) => ({ ...d, [id]: j }));
-    return j;
-  };
   const run = async (key, fn) => {
     setBusy(key);
     setError("");
@@ -128,24 +112,24 @@ export default function SkillIdeasLog({ currentUser = null }) {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(shown.map(summaryRow)), "Skill screenings");
     save(wb, `skill-screenings-${new Date().toISOString().slice(0, 10)}.xlsx`);
   });
-  const inputsSheet = async (list) => {
-    const docs = [];
-    for (const r of list) docs.push(await fetchDetail(r.ideaId));
-    const out = docs.map((d) => ({ Proposition: d.proposition, "Submitted by": d.submittedBy, Team: d.submittedTeam, Recorded: d.recordedAt, ...Object.fromEntries(Object.entries(d.inputs || {}).map(([k, v]) => [k, flat(v)])) }));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(out), "Inputs");
-    return { wb, docs };
-  };
-  const rowInputsExcel = (r) => run(`xl-${r.ideaId}`, async () => {
-    const d = await fetchDetail(r.ideaId);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Field", "Value"], ...Object.entries(d.inputs || {}).map(([k, v]) => [k, flat(v)])]), "Inputs");
-    save(wb, `inputs_${safe(r.proposition)}.xlsx`);
+  // Files are built on the server and arrive finished, so a long report cannot freeze this page.
+  const serverMonth = (key, kind) => run(key, async () => {
+    const res = await fetch("/api/skill-ideas", {
+      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ download: kind, ids: monthRows.map((r) => r.ideaId), month }),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Export failed.");
+    const blob = await res.blob();
+    const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || `6-filter-${kind}-${month}`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   });
-  const monthInputsExcel = () => run("m-xl", async () => save((await inputsSheet(monthRows)).wb, `skill-inputs-${month}.xlsx`));
-  const docsFor = async (list) => { const o = []; for (const r of list) o.push(await fetchDetail(r.ideaId)); return o; };
-  const monthInputsPdf = () => run("m-in", async () => exportSkillMonthInputsPdf(await docsFor(monthRows), month));
-  const monthOutputPdf = () => run("m-out", async () => exportSkillMonthOutputPdf(await docsFor(monthRows), month));
+  const monthInputsExcel = () => serverMonth("m-xl", "month-inputs-xlsx");
+  const monthInputsPdf = () => serverMonth("m-in", "month-inputs");
+  const monthOutputPdf = () => serverMonth("m-out", "month-output");
+  const dl = (id, kind) => `/api/skill-ideas?id=${encodeURIComponent(id)}&download=${kind}`;
 
   const doDelete = async () => {
     const r = confirm;
@@ -302,7 +286,9 @@ export default function SkillIdeasLog({ currentUser = null }) {
                       <div className="log-status-cell">
                         <span className={`research-badge log-verdict used tone-${r.verdict}`}>{r.verdict}</span>
                         {pct != null ? <span className="log-score-chip">Score {pct}%</span> : null}
-                        <span className="log-score-chip">v{r.version}</span>
+                        <span className="log-score-chip" data-testid="resubmission-count">
+                          {r.resubmissions > 0 ? `${r.resubmissions} resubmission${r.resubmissions === 1 ? "" : "s"}` : "No resubmission"}
+                        </span>
                         {r.resubmissions > 0 ? (
                           <span
                             className={`research-badge ${r.scoreChange > 0 ? "incomplete" : ""}`}
@@ -346,17 +332,15 @@ export default function SkillIdeasLog({ currentUser = null }) {
                     </td>
                     <td className="log-actions-cell">
                       <div className="log-row-actions">
-                        <button type="button" className="log-export-btn log-export-btn-output" title="Export Go/No-Go output page as PDF" disabled={anyBusy}
-                          onClick={() => run(`o-${r.ideaId}`, async () => exportSkillOutputPdf(await fetchDetail(r.ideaId)))}>
-                          {spin(`o-${r.ideaId}`, <FileDown size={13} />)}<span>Output PDF</span>
-                        </button>
-                        <button type="button" className="log-export-btn" title="Export entered inputs as PDF" disabled={anyBusy}
-                          onClick={() => run(`i-${r.ideaId}`, async () => exportSkillInputsPdf(await fetchDetail(r.ideaId)))}>
-                          {spin(`i-${r.ideaId}`, <FileDown size={13} />)}<span>Inputs PDF</span>
-                        </button>
-                        <button type="button" className="log-export-btn" title="Export entered inputs to Excel" disabled={anyBusy} onClick={() => rowInputsExcel(r)}>
-                          {spin(`xl-${r.ideaId}`, <Download size={13} />)}<span>Inputs Excel</span>
-                        </button>
+                        <a className="log-export-btn log-export-btn-output" style={{ textDecoration: "none" }} href={dl(r.ideaId, "output")} download title="Download the Go/No-Go output as a PDF">
+                          <FileDown size={13} /><span>Output PDF</span>
+                        </a>
+                        <a className="log-export-btn" style={{ textDecoration: "none" }} href={dl(r.ideaId, "inputs")} download title="Download the entered inputs as a PDF">
+                          <FileDown size={13} /><span>Inputs PDF</span>
+                        </a>
+                        <a className="log-export-btn" style={{ textDecoration: "none" }} href={dl(r.ideaId, "inputs-xlsx")} download title="Download the entered inputs as an Excel file">
+                          <Download size={13} /><span>Inputs Excel</span>
+                        </a>
                         {r.canDelete ? (
                           <button type="button" className="log-del" title="Delete this idea" disabled={anyBusy} onClick={() => { setConfirm(r); setTyped(""); }}>
                             <Trash2 size={13} /><span>Delete</span>
