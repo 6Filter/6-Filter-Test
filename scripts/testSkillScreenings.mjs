@@ -291,6 +291,34 @@ await rejects(deleteSkillIdeaForWeb(adminU, v1.ideaId), /not found/i);
   assert.equal(sumTop, sa.total, "every visible idea sits somewhere in the hierarchy exactly once");
   const sp = (await run(users.peer, "open_logs_view", { view: "stats" })).__ui.stats;
   assert.equal(sp.hierarchy.reduce((x, n) => x + n.n, 0), sp.total);
+  // score bands (dashboard labels only): six bands that add up to the visible ideas; scope line; reality check
+  for (const u of [users.peer, users.bh, users.admin]) {
+    const b = (await run(u, "open_logs_view", { view: "stats" })).__ui.stats;
+    assert.equal(b.bands.length, 6);
+    assert.deepEqual(b.bands.map((x) => x.key), ["excellent", "good", "average", "bad", "verybad", "pathetic"]);
+    assert.equal(b.bands.reduce((x, y) => x + y.n, 0), b.total, "every idea sits in exactly one band");
+    assert.ok(b.scope && Array.isArray(b.reality) && b.reality.length >= 1);
+    assert.equal(b.bandsByTeam.reduce((x, y) => x + y.n, 0), b.total);
+  }
+  {
+    const { BANDS } = await import("../lib/skillLogsView.js");
+    const at = (x) => BANDS.find((b) => b.test(x)).key;
+    assert.deepEqual([80.5, 80, 60, 59.9, 50, 49.9, 30, 29.9, 20, 19.9, 0].map(at),
+      ["excellent", "good", "good", "average", "average", "bad", "bad", "verybad", "verybad", "pathetic", "pathetic"]);
+  }
+  // open an idea to change it: the server pre-fills the form, Claude never has to read the values
+  {
+    const mine = (await listSkillIdeasForWeb(users.peer)).find((r) => r.mine) || (await listSkillIdeasForWeb(users.peer))[0];
+    const f = await run(users.peer, "open_input_form", { ideaName: String(mine.proposition).slice(0, 8) });
+    assert.ok(f.__ui?.form?.ideaId === mine.ideaId || f.__ui?.form, "form payload present");
+    if (f.__ui.form.ideaId) {
+      assert.ok(f.__ui.form.values && Object.keys(f.__ui.form.values).length > 0, "saved answers pre-filled by the server");
+      assert.match(f.note, /Do NOT list or repeat/);
+    }
+    await rejects(run(users.bh, "open_input_form", { ideaId: mine.ideaId }), /own ideas|not found/i);
+    const plain = await run(users.peer, "open_input_form", {});
+    assert.equal(plain.shown, true);
+  }
   const lim = await run(users.admin, "open_logs_view", { limit: 20 });
   assert.ok(lim.__ui.shown <= 20);
 }

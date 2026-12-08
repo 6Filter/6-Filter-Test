@@ -31,6 +31,11 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 .tree,.tree ul{list-style:none;margin:0;padding-left:16px}.tree{padding-left:0}.tree summary{cursor:pointer;padding:4px 0}.tree .nm{font-weight:600}.tree .you{color:var(--ac);font-weight:700}
 .tree .mb{display:inline-flex;width:70px;height:8px;border-radius:4px;overflow:hidden;background:var(--bd);vertical-align:middle;margin:0 6px}.tree .mb i{display:block;height:100%}
 .tree li.leaf{padding:4px 0}
+.bd{display:flex;height:26px;border-radius:7px;overflow:hidden;background:var(--bd);margin:6px 0 8px}.bd i{display:flex;align-items:center;justify-content:center;color:#fff;font:600 11px system-ui;font-style:normal;min-width:0}
+.bl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}.bl div{border:1px solid var(--bd);border-radius:8px;padding:6px 8px;font-size:12px}.bl b{display:block;font-size:18px}.bl span{color:var(--mu);font-size:11px}
+.bl .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.rc{border-color:var(--ng)}.rc h3{color:var(--ng)}
+.bt{width:100%;border-collapse:collapse;font-size:12px}.bt th,.bt td{padding:4px 6px;text-align:center;border-bottom:1px solid var(--bd)}.bt th:first-child,.bt td:first-child{text-align:left}
 @media(max-width:620px){.hide-s{display:none}}
 </style></head><body>
 <div class="top"><div><h1>6 Filters Test: <span id="ttl">Logs</span></h1><div class="sub" id="who">Loading...</div></div>
@@ -97,10 +102,25 @@ function tnode(n,depth){
  if(!n.kids.length)return '<li class="leaf">'+line+'</li>';
  return '<li><details'+(depth<2?" open":"")+'><summary>'+line+'</summary><ul>'+n.kids.map(k=>tnode(k,depth+1)).join("")+'</ul></details></li>';
 }
+const BC=["#1a7f4b","#4f9d3a","#c9a227","#d9822b","#c4452d","#7a1f1f"];
+function bandsHtml(s){
+ const B=s.bands||[];if(!B.length||!s.total)return"";
+ let h='<div class="sec"><h3>Score distribution ('+s.total+' idea'+(s.total===1?"":"s")+')</h3><div class="mu">Score bands for this dashboard only. They are not verdicts: GO, WATCH and NO-GO still come from the screening.</div><div class="bd">'
+  +B.map((b,i)=>b.n?'<i title="'+b.label+': '+b.n+'" style="background:'+BC[i]+';width:'+b.pct+'%">'+(b.pct>=8?b.n:"")+'</i>':"").join("")+'</div><div class="bl">'
+  +B.map((b,i)=>'<div><span><i class="sw" style="background:'+BC[i]+'"></i>'+b.label+' ('+b.range+')</span><b>'+b.n+'</b><span>'+b.pct+'% of ideas</span></div>').join("")+'</div></div>';
+ const T=s.bandsByTeam||[];
+ if(T.length>1)h+='<div class="sec"><h3>Score bands by team</h3><table class="bt"><tr><th>Team</th>'+B.map((b,i)=>'<th style="color:'+BC[i]+'">'+b.label+'</th>').join("")+'<th>Avg</th></tr>'
+  +T.map(t=>'<tr><td>'+esc(t.key)+' ('+t.n+')</td>'+t.c.map(c=>'<td>'+(c||"-")+'</td>').join("")+'<td>'+t.avg+'</td></tr>').join("")+'</table></div>';
+ return h;
+}
 function stats(){
  const s=D.stats;
+ if(!s.total)return '<div class="note">'+esc(s.scope||"Your ideas")+': no ideas submitted yet.</div>';
  const card=(v,l)=>'<div class="card"><b>'+v+'</b><span>'+l+'</span></div>';
- let h='<div class="sec"><h3>Key insights</h3><ul class="ins">'+(s.insights||[]).map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul></div>';
+ let h='<div class="mu" style="margin-bottom:6px">Showing: <b>'+esc(s.scope||"Your ideas")+'</b></div>'
+  +bandsHtml(s)
+  +((s.reality||[]).length?'<div class="sec rc"><h3>Reality check</h3><ul class="ins">'+s.reality.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul></div>':"")
+  +'<div class="sec"><h3>Key insights</h3><ul class="ins">'+(s.insights||[]).map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul></div>';
  h+='<div class="cards">'+card(s.total,"Ideas screened")+card(s.go,"GO")+card(s.watch,"WATCH")+card(s.nogo,"NO-GO")+card(s.goRate+"%","GO rate")+card(s.avgScore+"%","Average score")+card(s.awaitingBH,"Waiting for business head")+card(s.resub.ideas,"Resubmitted ideas")+'</div>';
  h+='<div class="sec"><h3>Average score per filter (out of 20)</h3>'+["F1 Success and growth","F2 Net margin","F3 Price resilient","F4 Survives shifts","F5 Revenue target"].map((n,i)=>'<div class="hb"><span class="l" style="width:150px">'+n+'</span><span class="t"><i style="background:var(--'+(s.filterAvg[i]>=14?"go":s.filterAvg[i]>=10?"wa":"ng")+');width:'+s.filterAvg[i]/20*100+'%"></i></span><span class="n">'+s.filterAvg[i]+'</span></div>').join("")+'</div>';
  h+='<div class="sec"><h3>Resubmissions</h3><div class="mu">'+(s.resub.ideas?s.resub.ideas+" idea"+(s.resub.ideas===1?"":"s")+" resubmitted: "+s.resub.improved+" improved, "+s.resub.reachedGo+" now GO. Average change: "+(s.resub.avgGain>=0?"+":"")+s.resub.avgGain+" points.":"No idea has been resubmitted yet.")+'</div></div>';
