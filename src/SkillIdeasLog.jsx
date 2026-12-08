@@ -249,7 +249,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
         <div className="log-pills" role="tablist" aria-label="Skill screening status filter">
           {PILLS.map((p) => (
             <button key={p.id} type="button" role="tab" aria-selected={status === p.id}
-              className={`log-pill${status === p.id ? " is-active" : ""}`}
+              className={`skill-pill${status === p.id ? " is-active" : ""}`}
               onClick={() => setStatus(status === p.id ? "ALL" : p.id)}>
               {p.label}<span className="mono">{counts[p.id] ?? 0}</span>
             </button>
