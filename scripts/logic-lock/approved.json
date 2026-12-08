@@ -50,6 +50,7 @@
     "lib/skillLogsView.html",
     "lib/skillLogsView.js",
     "lib/skillScreenings.js",
+    "lib/backupPlan.js",
     "src/SkillIdeasLog.jsx"
   ],
   "words": [

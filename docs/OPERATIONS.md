@@ -6,7 +6,7 @@ The database is about 42 MB. One gigabyte of disk covers it.
 
 ## What a backup is
 
-One `pg_dump` of this database is the whole app: ideas, users, audit, deleted ideas, evidence files. Two things are not in the dump and must be kept in a password manager and one other place: the encryption passphrase, and the Render external connection details.
+One `pg_dump` of this database is the whole app: ideas, users, audit, deleted ideas, evidence files, and `sf_team_choice` (the team a person not on the roster picked after the Slack code). The encrypted nightly export includes that table with every other table except `research_cache`. Two things are not in the dump and must be kept in a password manager and one other place: the encryption passphrase, and the Render external connection details.
 
 Never put a connection string, a passphrase, or a Blob SAS URL in this repo, in a chat, or in the public deploy mirror.
 

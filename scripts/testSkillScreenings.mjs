@@ -11,7 +11,7 @@ process.env.SESSION_SECRET ||= "test-secret-test-secret-test-secret";
 const { initDb, query } = await import("../lib/db.js");
 const { callSkillTool } = await import("../lib/skillScreenings.js");
 await initDb();
-for (const t of ["sf_filter6","sf_decision","sf_idea_version","sf_idea_audit","sf_idea"]) await query(`DROP TABLE IF EXISTS ${t}`);
+for (const t of ["sf_filter6","sf_decision","sf_idea_version","sf_idea_audit","sf_idea","sf_team_choice"]) await query(`DROP TABLE IF EXISTS ${t}`);
 await query(`DELETE FROM org_roster`); await query(`DELETE FROM business_head_teams`); await query(`DELETE FROM users WHERE email LIKE '%@t.test' OR email IN ('ingersal@cavinkare.com','harshini.c@cavinkare.com','sanjai.s@cavinkare.com','kavitha.k@cavinkare.com','navin.d@cavinkare.com')`);
 const U = (id, name, role, team) => ({ id, name, email: `${id}@t.test`, role, team });
 const users = {
@@ -321,6 +321,33 @@ await rejects(deleteSkillIdeaForWeb(adminU, v1.ideaId), /not found/i);
   }
   const lim = await run(users.admin, "open_logs_view", { limit: 20 });
   assert.ok(lim.__ui.shown <= 20);
+}
+// person not in the roster: verify, pick a team from the list (with Business Head names), kept for next time
+{
+  const em = "newbie@cavinkare.com";
+  await run(sh2, "request_identity_code", { email: em });
+  const nv2 = await run(sh2, "verify_identity_code", { email: em, code: lastCode() });
+  assert.equal(nv2.verified, true); assert.equal(nv2.needsTeam, true);
+  const h = await run(sh2, "open_home", { identityToken: nv2.identityToken });
+  assert.equal(h.__ui.needsTeam, true); assert.equal(h.__ui.teams.length, 18);
+  assert.ok(h.__ui.teams.every((x) => x.team && "businessHead" in x));
+  assert.match(h.note, /Set my team/);
+  const list = await run(sh2, "set_my_team", { identityToken: nv2.identityToken });
+  assert.equal(list.options.length, 18);
+  await rejects(run(sh2, "set_my_team", { identityToken: nv2.identityToken, team: "Made Up Team" }), /listed teams/);
+  await rejects(run(sh2, "set_my_team", { team: "PC" }), /verify|expired|identityToken/i);
+  const saved = await run(sh2, "set_my_team", { identityToken: nv2.identityToken, team: "PC" });
+  assert.equal(saved.team, "PC");
+  const h2 = await run(sh2, "open_home", { identityToken: nv2.identityToken });
+  assert.ok(!h2.__ui.needsTeam); assert.equal(h2.__ui.me.team, "PC");
+  const idea = await run(sh2, "submit_idea", payload({ proposition: "Newbie idea", identityToken: nv2.identityToken }));
+  assert.equal(idea.team, "PC"); assert.equal(idea.identityBasis, "verified");
+  // chosen once: a later verification already has the team
+  await run(sh2, "request_identity_code", { email: em });
+  const again = await run(sh2, "verify_identity_code", { email: em, code: lastCode() });
+  assert.equal(again.team, "PC"); assert.equal(again.needsTeam, false);
+  // a person whose team comes from the roster cannot change it
+  await rejects(run(sh2, "set_my_team", { identityToken: ver.identityToken, team: "CC" }), /roster/);
 }
 // downloads: built on the server, same visibility rules as the page
 {

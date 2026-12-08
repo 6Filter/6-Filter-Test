@@ -139,6 +139,9 @@ function verifyHtml(){
 }
 function menuHtml(){
  const m=D.me;
+ if(D.needsTeam)return '<div class="sec"><b>Verified</b> <span class="mu">'+esc([m.name,m.email].filter(Boolean).join(" - "))+'</span></div>'
+  +'<div class="sec"><h3>Select your team</h3><p class="mu" style="margin:0 0 8px">We do not have your team on record. Pick it once from the list; it is remembered, and it decides where your ideas show up for your team lead and Business Head.</p>'
+  +'<div class="bar"><select id="tm2" class="q"><option value="">- select your team -</option>'+(D.teams||[]).map(t=>'<option value="'+esc(t.team)+'">'+esc(t.team)+(t.businessHead?" - Business Head: "+esc(t.businessHead):" - Business Head: not assigned yet")+'</option>').join("")+'</select><button class="btn p" id="tmgo">Confirm team</button></div><div class="mu" id="tmmsg"></div></div>';
  return '<div class="sec"><b>Verified</b> <span class="mu">'+esc([m.name,m.team,m.email,m.role].filter(Boolean).join(" - "))+'</span></div>'
   +'<div class="menu3"><button class="mc" data-go="submit"><b>1. Submit an idea</b><span>Start with the input form. Claude researches it and scores it against the 6 Filters.</span></button>'
   +'<button class="mc" data-go="logs"><b>2. Logs</b><span>The ideas you submitted. Team leads see their team, Business Heads their division, with score and verdict.</span></button>'
@@ -172,6 +175,7 @@ document.addEventListener("click",async e=>{
   if(!/^\d{6}$/.test(code.trim())){V.msg="The code has 6 digits.";return render()}
   V.msg="Verifying...";render();
   await say("My verification code for "+V.email+" is "+code.trim()+". Please verify me.");return}
+ if(t.id==="tmgo"){const v=($("tm2")||{}).value||"";if(!v){$("tmmsg").textContent="Choose a team first.";return}$("tmmsg").textContent="Saving...";await say("Set my team: "+v+". Please save it and show the menu.");return}
  if(t.dataset.go==="submit"){say("Submit an idea: open the input form for me.");return}
  if(t.dataset.go==="logs"){say("Show my logs.");return}
  if(t.dataset.go==="stats"){say("Show my stats.");return}
