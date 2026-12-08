@@ -27,7 +27,16 @@ const PILLS = [
   { id: "NO-GO", label: "NO-GO" },
   { id: "WATCH", label: "WATCH" },
   { id: "BH", label: "Waiting for business head's approval" },
+  { id: "RS", label: "Resubmitted" },
 ];
+const trailText = (r) => (r.trail || []).map((t) => `v${t.version} ${t.total} ${t.verdict}`).join(" → ");
+const changeText = (r) => {
+  const n = r.resubmissions || 0;
+  if (!n) return "";
+  const d = r.scoreChange || 0;
+  const word = d > 0 ? `Score up ${d}` : d < 0 ? `Score down ${Math.abs(d)}` : "Score unchanged";
+  return `${word} after ${n} resubmission${n === 1 ? "" : "s"}`;
+};
 
 /**
  * Ideas screened with the Claude skill, with the same options and filters as the Proposition log.
@@ -78,15 +87,16 @@ export default function SkillIdeasLog({ currentUser = null }) {
   }, [rows, query, scope, team, person, month, cat]);
 
   const counts = useMemo(() => {
-    const c = { ALL: base.length, GO: 0, WATCH: 0, "NO-GO": 0, BH: 0 };
+    const c = { ALL: base.length, GO: 0, WATCH: 0, "NO-GO": 0, BH: 0, RS: 0 };
     for (const r of base) {
+      if (r.resubmissions > 0) c.RS += 1;
       c[r.verdict] = (c[r.verdict] || 0) + 1;
       if (r.verdictBasis === "awaiting_business_head") c.BH += 1;
     }
     return c;
   }, [base]);
   const shown = useMemo(
-    () => base.filter((r) => status === "ALL" || (status === "BH" ? r.verdictBasis === "awaiting_business_head" : r.verdict === status)),
+    () => base.filter((r) => status === "ALL" || (status === "BH" ? r.verdictBasis === "awaiting_business_head" : status === "RS" ? r.resubmissions > 0 : r.verdict === status)),
     [base, status]
   );
   const monthRows = useMemo(() => (month ? shown : []), [shown, month]);
@@ -110,7 +120,8 @@ export default function SkillIdeasLog({ currentUser = null }) {
     "Idea ID": r.ideaId, Proposition: r.proposition, "Submitted by": r.submittedBy, Team: r.submittedTeam,
     Division: r.division, Category: r.category, Verdict: r.verdict, Score: r.total, "Out of": r.totalMax,
     F1: r.filterScores?.[0], F2: r.filterScores?.[1], F3: r.filterScores?.[2], F4: r.filterScores?.[3], F5: r.filterScores?.[4],
-    "Manager review": mgrReview(r), Version: r.version, Identity: r.identityBasis, Recorded: r.recordedAt,
+    "Manager review": mgrReview(r), Version: r.version, Resubmissions: r.resubmissions || 0,
+    "First score": r.firstTotal, "Score change": r.scoreChange || 0, "Score trail": trailText(r), Identity: r.identityBasis, Recorded: r.recordedAt,
   });
   const exportExcel = () => run("excel", async () => {
     const wb = XLSX.utils.book_new();
@@ -292,6 +303,15 @@ export default function SkillIdeasLog({ currentUser = null }) {
                         <span className={`research-badge log-verdict used tone-${r.verdict}`}>{r.verdict}</span>
                         {pct != null ? <span className="log-score-chip">Score {pct}%</span> : null}
                         <span className="log-score-chip">v{r.version}</span>
+                        {r.resubmissions > 0 ? (
+                          <span
+                            className={`research-badge ${r.scoreChange > 0 ? "incomplete" : ""}`}
+                            title={trailText(r)}
+                            data-testid="resubmitted-chip"
+                          >
+                            {changeText(r)}
+                          </span>
+                        ) : null}
                       </div>
                     </td>
                     <td>

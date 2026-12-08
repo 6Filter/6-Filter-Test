@@ -145,7 +145,7 @@ assert.equal(await seen(nv,s1.ideaId),false,"Navin does not");
 assert.equal(await seen(rp,s1.ideaId),false,"Roopan does not");
 assert.equal(await seen(users.bh,s2.ideaId),true,"BH of R&D sees unmatched idea in R&D");
 assert.equal(await seen(nv,s2.ideaId),false,"unmatched idea not visible to peers");
-const { listSkillIdeasForWeb } = await import("../lib/skillScreenings.js");
+const { listSkillIdeasForWeb, getSkillIdeaForWeb } = await import("../lib/skillScreenings.js");
 const igWeb = (await listSkillIdeasForWeb(ig)).find(r=>r.ideaId===s1.ideaId);
 assert.equal(igWeb.submittedBy,"C Harshini"); assert.equal(igWeb.submittedTeam,"R&D"); assert.equal(igWeb.filterScores.length,5);
 assert.ok(!(await listSkillIdeasForWeb(nv)).some(r=>r.ideaId===s1.ideaId));
@@ -200,9 +200,43 @@ assert.equal(prof2.email,"harshini.c@cavinkare.com");
 await rejects(run(shared,"list_my_ideas",{identityToken:ver.identityToken}), /expired|verify/i);
 await rejects(run(sh2,"list_my_ideas",{identityToken:"nope"}), /verify/i);
 // versions: the verified person can add a version to their own idea through the shared account
-const vv2 = await run(sh2,"submit_idea",payload({ideaId:v1.ideaId,identityToken:ver.identityToken,scores:sc(14,12,12,12,12),total:62,verdict:"WATCH"}));
+const vv2 = await run(sh2,"submit_idea",payload({proposition:"Verified idea",ideaId:v1.ideaId,identityToken:ver.identityToken,scores:sc(14,12,12,12,12),total:62,verdict:"WATCH"}));
 assert.equal(vv2.version,2);
 await rejects(run(sh2,"submit_idea",payload({ideaId:v1.ideaId})), /not found/); // unverified shared account cannot edit a verified person's idea
+// resubmissions: reasons, locks, limit, history, GO-after-lower routed to the Business Head
+{
+  const inp = (gap, cogs, extra={}) => ({ "Proposition name":"Resub idea", "Division":"Personal Care", "Category":"Hair oils", "Benchmark":"Dabur", "Declared gap (points, floor 2)":String(gap), "COGS (Rs/unit at scale)":String(cogs), ...extra });
+  const base = { proposition:"Resub idea", division:"Personal Care" };
+  const r1 = await run(users.peer,"submit_idea",payload({...base,inputValues:inp(2,5.5),scores:sc(8,8,8,9,8),total:41,verdict:"WATCH",fundamentals:{f4:[3,2,3,3,2],categoryGrowth:3}}));
+  assert.equal(r1.version,1); assert.equal(r1.resubmissions,0);
+  await rejects(run(users.peer,"submit_idea",payload({...base,ideaId:r1.ideaId,inputValues:inp(3,5.5),scores:sc(14,14,14,14,14),total:70,verdict:"GO"})), /specific reason/);
+  await rejects(run(users.peer,"submit_idea",payload({...base,ideaId:r1.ideaId,inputValues:inp(2,5.5,{Benchmark:"Parachute"}),changeNotes:{Benchmark:"Changed to a different competitor entirely"},scores:sc(14,14,14,14,14),total:70,verdict:"GO"})), /define the idea/);
+  await rejects(run(users.peer,"submit_idea",payload({proposition:"Totally different idea",division:"Personal Care",ideaId:r1.ideaId,inputValues:inp(2,5.5),scores:sc(14,14,14,14,14),total:70,verdict:"GO"})), /new idea/);
+  const notes = { "Declared gap (points, floor 2)":"Reformulated with a stronger menthol blend", "COGS (Rs/unit at scale)":"Cheaper coconut oil supplier at scale" };
+  const r2 = await run(users.peer,"submit_idea",payload({...base,ideaId:r1.ideaId,inputValues:inp(3,4.8),changeNotes:notes,scores:sc(14,14,14,14,16),total:72,verdict:"GO"}));
+  assert.equal(r2.version,2); assert.equal(r2.verdict,"GO","a GO on resubmission stays GO"); assert.equal(r2.skillVerdict,"GO");
+  assert.equal(r2.routedBecause,undefined); assert.equal(r2.resubmissions,1); assert.equal(r2.changedFields.length,2);
+  assert.equal(r2.routing,null);
+  const g2 = await run(users.peer,"get_idea",{ideaId:r1.ideaId});
+  assert.equal(g2.resubmissions,1); assert.equal(g2.firstTotal,41); assert.equal(g2.scoreChange,31); assert.equal(g2.trail.length,2);
+  assert.equal(g2.changeLog[0].changedFields.length,2); assert.equal(g2.changeLog[0].submittedVerdict,"GO");
+  assert.equal(g2.fundamentals.categoryGrowth,3); assert.equal(g2.resubmissionsLeft,1); assert.ok(g2.locksOnResubmit.includes("Benchmark"));
+  const li = (await run(users.peer,"list_my_ideas",{})).ideas.find(i=>i.ideaId===r1.ideaId);
+  assert.equal(li.resubmissions,1); assert.equal(li.scoreChange,31);
+  const r3 = await run(users.peer,"submit_idea",payload({...base,ideaId:r1.ideaId,inputValues:inp(3,4.8),changeNotes:{},scores:sc(14,14,14,14,14),total:70,verdict:"GO"}));
+  assert.equal(r3.version,3); assert.equal(r3.resubmissions,2);
+  await rejects(run(users.peer,"submit_idea",payload({...base,ideaId:r1.ideaId,inputValues:inp(3,4.8),scores:sc(14,14,14,14,14),total:70,verdict:"GO"})), /resubmissions/);
+  const adm = await run(users.admin,"submit_idea",payload({...base,ideaId:r1.ideaId,inputValues:inp(3,4.8),scores:sc(14,14,14,14,14),total:70,verdict:"GO"})).catch(e=>e);
+  assert.ok(adm instanceof Error, "admin is not the owner, so cannot add versions to someone else's idea");
+  const web = (await listSkillIdeasForWeb(users.bh)).find(r=>r.ideaId===r1.ideaId);
+  assert.equal(web.resubmissions,2); assert.equal(web.scoreChange,29); assert.equal(web.trail.length,3);
+  const wd = await getSkillIdeaForWeb(users.bh, r1.ideaId);
+  assert.equal(wd.changeLog.length,2);
+  // a GO that was always GO is not rerouted
+  const q1 = await run(users.peer,"submit_idea",payload({proposition:"Always go idea",division:"Personal Care",inputValues:{"Proposition name":"Always go idea"},scores:sc(14,14,14,14,14),total:70,verdict:"GO"}));
+  const q2 = await run(users.peer,"submit_idea",payload({proposition:"Always go idea",division:"Personal Care",ideaId:q1.ideaId,inputValues:{"Proposition name":"Always go idea"},scores:sc(15,14,14,14,14),total:71,verdict:"GO"}));
+  assert.equal(q2.verdict,"GO"); assert.equal(q2.routedBecause,undefined);
+}
 // admin-only delete (soft), audit, idempotency freed, hidden everywhere
 const { deleteSkillIdeaForWeb, canDeleteIdeas } = await import("../lib/skillScreenings.js");
 const adminU = { email:"tanmay.v@cavinkare.com", role:"ADMIN", name:"Tanmay" };

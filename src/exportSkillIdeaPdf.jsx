@@ -44,6 +44,25 @@ function OutputDoc({ d }) {
       </p>
       {d.verdictBasis === "awaiting_business_head" ? <p>Waiting for the Business Head's decision.</p> : null}
       <p><strong>Biggest gap:</strong> {d.biggestGap || "none recorded"}</p>
+      {d.resubmissions > 0 ? (
+        <div style={{ margin: "8px 0", padding: 8, border: "1px solid #b7791f", background: "#fff7e6" }}>
+          <strong>
+            {d.scoreChange > 0 ? `Score up ${d.scoreChange}` : d.scoreChange < 0 ? `Score down ${Math.abs(d.scoreChange)}` : "Score unchanged"} after {d.resubmissions} resubmission{d.resubmissions === 1 ? "" : "s"}
+          </strong>
+          <div>{(d.trail || []).map((t) => `v${t.version}: ${t.total} ${t.verdict}`).join("  →  ")}</div>
+          {(d.changeLog || []).map((c) => (
+            <div key={c.version} style={{ marginTop: 6 }}>
+              <strong>Version {c.version}</strong> ({c.verdict})
+              {(c.changedFields || []).map((f) => (
+                <div key={f.field} style={{ marginLeft: 10 }}>
+                  {f.field}: {f.old || "-"} → {f.new || "-"}. Reason: {c.notes?.[f.field] || "none recorded"}
+                </div>
+              ))}
+              {!(c.changedFields || []).length ? <div style={{ marginLeft: 10 }}>No input values changed.</div> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
       {d.decision ? <p><strong>Business Head decision:</strong> {d.decision.decision} by {d.decision.by}. {d.decision.comment}</p> : null}
       <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: 12, lineHeight: 1.45 }}>
         {d.reportMarkdown || JSON.stringify(d.scores, null, 2)}
