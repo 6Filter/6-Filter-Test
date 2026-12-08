@@ -34,6 +34,7 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 .bd{display:flex;height:26px;border-radius:7px;overflow:hidden;background:var(--bd);margin:6px 0 8px}.bd i{display:flex;align-items:center;justify-content:center;color:#fff;font:600 11px system-ui;font-style:normal;min-width:0}
 .bl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}.bl div{border:1px solid var(--bd);border-radius:8px;padding:6px 8px;font-size:12px}.bl b{display:block;font-size:18px}.bl span{color:var(--mu);font-size:11px}
 .bl .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+#bn .bnr{border:1px solid var(--ac);background:var(--card);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:12px}#bn textarea{width:100%;min-height:60px;margin-top:6px;font:12px ui-monospace,Consolas,monospace;background:var(--in);color:var(--tx);border:1px solid var(--bd);border-radius:8px}
 .rc{border-color:var(--ng)}.rc h3{color:var(--ng)}
 .bt{width:100%;border-collapse:collapse;font-size:12px}.bt th,.bt td{padding:4px 6px;text-align:center;border-bottom:1px solid var(--bd)}.bt th:first-child,.bt td:first-child{text-align:left}
 
@@ -67,19 +68,20 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 <div class="top"><div><h1>6 Filters Test: <span id="ttl">Logs</span></h1><div class="sub" id="who">Loading...</div></div>
 <div class="tabs" id="tabs"><button id="tm">Menu</button> <button id="tl" class="on">Logs</button> <button id="ts">Stats</button></div></div>
 <div id="tip"></div>
+<div id="bn"></div>
 <div id="app"><div class="note">Loading your ideas...</div></div>
 <script>
-let D=null,tab="logs",pill="ALL",open=null;const F={q:"",team:"",month:"",by:"",cat:"",scope:"all",band:""};
+let D=null,tab="logs",pill="ALL",open=null;const F={q:"",team:"",year:"",month:"",by:"",cat:"",scope:"all",band:""};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pc=r=>r.m?Math.round(r.t/r.m*100):0;
-const mon=d=>d?String(d).slice(0,7):"";
+const mon=d=>{if(!d)return"";const t=new Date(d).getTime();return isNaN(t)?String(d).slice(0,7):new Date(t+19800000).toISOString().slice(0,7)};
 const tone=s=>s>=14?"g":s>=10?"y":"r";
 const rsText=r=>r.rs>0?(r.rs+" resubmission"+(r.rs===1?"":"s")):"No resubmission";
 const chText=r=>r.rs>0?((r.sc>0?"Score up "+r.sc:r.sc<0?"Score down "+Math.abs(r.sc):"Score unchanged")+" after "+r.rs+" resubmission"+(r.rs===1?"":"s")):"";
 const bhText=r=>r.bh==="awaiting_business_head"?"Waiting for business head":r.bh&&r.bh!=="skill"?"Decided by business head":"Not needed";
 function uniq(k){return [...new Set(D.ideas.map(r=>k(r)).filter(Boolean))].sort()}
-function base(){const q=F.q.toLowerCase();return D.ideas.filter(r=>(F.scope==="all"||(F.scope==="mine"&&r.mine))&&(!F.team||r.team===F.team)&&(!F.by||r.by===F.by)&&(!F.month||mon(r.at)===F.month)&&(!F.cat||r.cat===F.cat)&&(!F.band||BK[bi(pc(r))]===F.band)&&(!q||[r.p,r.by,r.team,r.div,r.cat,r.v].join(" ").toLowerCase().includes(q)))}
+function base(){const q=F.q.toLowerCase();return D.ideas.filter(r=>(F.scope==="all"||(F.scope==="mine"&&r.mine))&&(!F.team||r.team===F.team)&&(!F.by||r.by===F.by)&&(!F.year||mon(r.at).slice(0,4)===F.year)&&(!F.month||mon(r.at)===F.month)&&(!F.cat||r.cat===F.cat)&&(!F.band||BK[bi(pc(r))]===F.band)&&(!q||[r.p,r.by,r.team,r.div,r.cat,r.v].join(" ").toLowerCase().includes(q)))}
 function opts(list,cur,all){return '<option value="">'+all+'</option>'+list.map(x=>'<option'+(x===cur?" selected":"")+' value="'+esc(x)+'">'+esc(x)+'</option>').join("")}
 function logs(){
  const b=base();const c={ALL:b.length,GO:0,WATCH:0,"NO-GO":0,BH:0,RS:0};
@@ -89,7 +91,8 @@ function logs(){
  let h=(F.band?'<div class="bar"><span class="chip">Band: '+BN[BK.indexOf(F.band)]+'</span><button class="xchip" id="xband">Clear band</button></div>':"")+'<div class="bar"><input class="q" id="q" placeholder="Search name, team or idea" value="'+esc(F.q)+'">'
   +'<select id="scope"><option value="all">All I can see</option><option value="mine"'+(F.scope==="mine"?" selected":"")+'>Mine</option></select>'
   +'<select id="team">'+opts(uniq(r=>r.team),F.team,"All teams")+'</select>'
-  +'<select id="month">'+opts(uniq(r=>mon(r.at)).reverse(),F.month,"All months")+'</select>'
+  +'<select id="year">'+opts(uniq(r=>mon(r.at).slice(0,4)).reverse(),F.year,"All years")+'</select>'
+  +'<select id="month">'+opts(uniq(r=>mon(r.at)).filter(m=>!F.year||m.slice(0,4)===F.year).reverse(),F.month,"All months")+'</select>'
   +'<select id="by">'+opts(uniq(r=>r.by),F.by,"All submitters")+'</select>'
   +'<select id="cat">'+opts(uniq(r=>r.cat),F.cat,"All categories")+'</select></div>'
   +'<div class="bar">'+P.map(([k,l])=>'<button class="pill'+(pill===k?" on":"")+'" data-p="'+k+'">'+l+" "+(c[k]||0)+"</button>").join("")+'</div>';
@@ -132,14 +135,14 @@ function tnode(n,depth){
 const BC=["#1a7f4b","#4f9d3a","#c9a227","#d9822b","#c4452d","#7a1f1f"];
 const BN=["Excellent","Good","Average","Bad","Very bad","Pathetic"],BK=["excellent","good","average","bad","verybad","pathetic"];
 const bi=x=>x>80?0:x>=60?1:x>=50?2:x>=30?3:x>=20?4:5; /* labels for this dashboard only, never a verdict */
-const S={per:"all",team:""};
+const S={per:"all",team:"",year:"",month:"",v:""};
 const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 const r1=x=>Math.round(x*10)/10;
 const med=a=>{if(!a.length)return 0;const q=[...a].sort((x,y)=>x-y),m=q.length>>1;return q.length%2?q[m]:(q[m-1]+q[m])/2};
 const nowM=()=>new Date(Date.now()+19800000).toISOString().slice(0,7);
 const mAdd=(m,k)=>{const [y,mm]=m.split("-").map(Number);const d=new Date(Date.UTC(y,mm-1+k,1));return d.toISOString().slice(0,7)};
 const mLab=m=>{const [y,mm]=m.split("-").map(Number);return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][mm-1]+" "+y};
-function inPer(d){const n=nowM(),m=d.slice(0,7);return S.per==="all"||(S.per==="m0"&&m===n)||(S.per==="l3"&&m>=mAdd(n,-2)&&m<=n)}
+function inPer(d){const n=nowM(),m=d.slice(0,7);if(S.year&&m.slice(0,4)!==S.year)return false;if(S.month&&m!==S.month)return false;return S.per==="all"||(S.per==="m0"&&m===n)||(S.per==="l3"&&m>=mAdd(n,-2)&&m<=n)}
 function tip(e){const t=$("tip"),el=e.target.closest("[data-tip]");if(!el){t.style.display="none";return}t.textContent=el.dataset.tip;t.style.display="block";t.style.left=Math.min(e.clientX+12,window.innerWidth-230)+"px";t.style.top=(e.clientY+14)+"px"}
 document.addEventListener("mousemove",tip);document.addEventListener("mouseleave",()=>{$("tip").style.display="none"});
 function groupBy(a,k){const m=new Map();a.forEach(x=>{const key=k(x)||"Not set";if(!m.has(key))m.set(key,[]);m.get(key).push(x)});return [...m.entries()].map(([key,l])=>({key,l,n:l.length,g:l.filter(x=>x.v==="G").length,w:l.filter(x=>x.v==="W").length,x:l.filter(x=>x.v==="N").length,a:r1(avgOf(l.map(x=>x.s)))})).sort((p,q)=>q.n-p.n)}
@@ -187,7 +190,9 @@ function stats(){
  const st=D.stats,all=D.pts||[];
  const teamsAll=[...new Set(all.map(x=>x.t).filter(Boolean))].sort();
  const base=all.filter(x=>!S.team||x.t===S.team);
- const cur=base.filter(x=>inPer(x.d));
+ const cur=base.filter(x=>inPer(x.d)&&(!S.v||x.v===S.v));
+ const yrs=[...new Set(all.map(x=>x.d.slice(0,4)).filter(Boolean))].sort().reverse();
+ const mos=[...new Set(all.map(x=>x.d.slice(0,7)).filter(Boolean))].sort().reverse().filter(m=>!S.year||m.slice(0,4)===S.year);
  const ser=monthSeries(base);
  const n=nowM(),thisM=base.filter(x=>x.d.slice(0,7)===n).length,prevM=base.filter(x=>x.d.slice(0,7)===mAdd(n,-1)).length;
  if(!st.total)return '<div class="note">'+esc(st.scope||"Your ideas")+': no ideas submitted yet. Pick Submit an idea from the menu.</div>';
@@ -195,8 +200,11 @@ function stats(){
  const avgS=avgOf(cur.map(x=>x.s)),md=med(cur.map(x=>x.s));
  const kp=(cls,lab,val,sub,extra,dec,suf)=>'<div class="kpi '+cls+'"><small>'+lab+'</small><b data-cu="'+val+'" data-dec="'+(dec||0)+'" data-suf="'+(suf||"")+'">'+val+(suf||"")+'</b><span>'+sub+'</span>'+(extra||"")+'</div>';
  let h='<div class="seg2"><span class="mu">Showing: <b>'+esc(st.scope||"Your ideas")+'</b></span>'
-  +[["all","All time"],["m0","This month"],["l3","Last 3 months"]].map(([k,l])=>'<button class="pill'+(S.per===k?" on":"")+'" data-per="'+k+'">'+l+'</button>').join("")
-  +(teamsAll.length>1?'<select id="steam"><option value="">All teams</option>'+teamsAll.map(t=>'<option'+(t===S.team?" selected":"")+' value="'+esc(t)+'">'+esc(t)+'</option>').join("")+'</select>':"")+'</div>';
+  +[["all","All time"],["m0","This month"],["l3","Last 3 months"]].map(([k,l])=>'<button class="pill'+(S.per===k&&!S.year&&!S.month?" on":"")+'" data-per="'+k+'">'+l+'</button>').join("")+'</div>'
+  +'<div class="seg2"><select id="syear"><option value="">All years</option>'+yrs.map(y=>'<option'+(y===S.year?" selected":"")+' value="'+y+'">'+y+'</option>').join("")+'</select>'
+  +'<select id="smonth"><option value="">All months</option>'+mos.map(m=>'<option'+(m===S.month?" selected":"")+' value="'+m+'">'+mLab(m)+'</option>').join("")+'</select>'
+  +(teamsAll.length>1?'<select id="steam"><option value="">All teams</option>'+teamsAll.map(t=>'<option'+(t===S.team?" selected":"")+' value="'+esc(t)+'">'+esc(t)+'</option>').join("")+'</select>':"")
+  +[["","All verdicts"],["G","GO"],["W","WATCH"],["N","NO-GO"]].map(([k,l])=>'<button class="pill'+(S.v===k?" on":"")+'" data-sv="'+k+'">'+l+'</button>').join("")+'</div>';
  h+='<div class="kpis">'
   +kp("","Ideas screened",cur.length,(thisM?thisM+" this month"+(prevM?(thisM>=prevM?", up from ":", down from ")+prevM+" in "+mLab(mAdd(n,-1)).slice(0,3):""):"none this month yet"),spark(ser.map(z=>z.l.length)))
   +kp("go","Verdict - GO",g,cur.length?Math.round(g/cur.length*100)+"% of ideas":"")
@@ -265,31 +273,53 @@ function render(){
  size();
 }
 document.addEventListener("input",e=>{if(e.target.id==="q"){F.q=e.target.value;render()}if(e.target.id==="em")V.email=e.target.value.trim()});
-document.addEventListener("change",e=>{const id=e.target.id;if(id==="steam"){S.team=e.target.value;return render()}if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}});
+document.addEventListener("change",e=>{const id=e.target.id;if(id==="steam"){S.team=e.target.value;return render()}if(id==="syear"){S.year=e.target.value;S.month="";S.per="all";return render()}if(id==="smonth"){S.month=e.target.value;S.per="all";return render()}if(id==="year"){F.year=e.target.value;if(F.month&&F.year&&F.month.slice(0,4)!==F.year)F.month="";return render()}if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}});
+function adopt(r){const d=r&&r.structuredContent;if(d){take({structuredContent:d});return true}return false}
+async function goMenu(){banner("");
+ if(TOKEN){try{const r=await callTool("open_home",{identityToken:TOKEN});if(adopt(r))return}catch(e){}}
+ await say("Show the menu.","Asked Claude to show the menu")}
+async function goView(v){banner("");
+ if(TOKEN){try{const r=await callTool("open_logs_view",{identityToken:TOKEN,view:v,limit:500});if(r.isError){banner(toolErr(r));return}if(adopt(r))return}catch(e){}}
+ await say(v==="stats"?"Show my stats.":"Show my logs.","Asked Claude to show your "+v)}
 document.addEventListener("click",async e=>{
  const t=e.target.closest("button,tr.row");if(!t)return;
- if(t.id==="tm"){say("Show the menu.");return}
+ if(t.id==="cpshow"){$("cpwrap").style.display="block";t.style.display="none";return size()}
+ if(t.id==="cpb"){const x=$("cpt");x.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}try{navigator.clipboard&&navigator.clipboard.writeText(x.value)}catch(_){}$("cpm").textContent=ok?"Copied. Paste it into the chat.":"Press Ctrl+C, then paste it into the chat.";return}
+ if(t.id==="tm"){return goMenu()}
  if(t.id==="vsend"){
   const ok=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(V.email);
   if(!ok){V.msg="Enter a valid work email first.";return render()}
-  V.sent=true;V.msg="Code requested. Claude is sending it to you on Slack; it works for 10 minutes.";render();
-  await say("Verify my email: "+V.email+". Please send me the one-time code on Slack.");return}
+  V.busy=true;V.msg="Sending the code to your Slack...";render();
+  try{const r=await callTool("request_identity_code",{email:V.email});
+   if(r.isError){V.msg=toolErr(r)}else{V.sent=true;V.msg="Code sent on Slack (a direct message in the Slack app). It works for 10 minutes."}}
+  catch(e){const ok2=await say("Verify my email: "+V.email+". Please send me the one-time code on Slack.","Asked Claude to send the code");V.sent=true;V.msg=ok2?"Asked Claude to send the code. Then type it below.":"Type this in the chat: Verify my email: "+V.email}
+  V.busy=false;render();return}
  if(t.id==="vver"){
   const code=($("cd")||{}).value||"";
   if(!/^\d{6}$/.test(code.trim())){V.msg="The code has 6 digits.";return render()}
-  V.msg="Verifying...";render();
-  await say("My verification code for "+V.email+" is "+code.trim()+". Please verify me.");return}
- if(t.dataset.per){S.per=t.dataset.per;return render()}
+  V.busy=true;V.msg="Verifying...";render();
+  try{const r=await callTool("verify_identity_code",{email:V.email,code:code.trim()});
+   if(r.isError){V.msg=toolErr(r);V.busy=false;return render()}
+   const d=toolJson(r)||{};if(!d.identityToken){V.msg="Could not verify. Request a new code.";V.busy=false;return render()}
+   TOKEN=d.identityToken;V.busy=false;V.msg="";
+   const h=await handoff(d);if(!h)banner("Verified. If Claude asks who you are, tell it: my identity token is "+TOKEN+".");
+   return goMenu()}
+  catch(e){V.busy=false;V.msg="";render();await say("My verification code for "+V.email+" is "+code.trim()+". Please verify me.","Sent your code to Claude");return}}
+ if(t.dataset.per){S.per=t.dataset.per;S.year="";S.month="";return render()}
+ if(t.dataset.sv!==undefined){S.v=t.dataset.sv;return render()}
  if(t.dataset.band){F.band=t.dataset.band;tab="logs";pill="ALL";return render()}
  if(t.id==="xband"){F.band="";return render()}
- if(t.id==="tmgo"){const v=($("tm2")||{}).value||"";if(!v){$("tmmsg").textContent="Choose a team first.";return}$("tmmsg").textContent="Saving...";await say("Set my team: "+v+". Please save it and show the menu.");return}
- if(t.dataset.go==="submit"){say("Submit an idea: open the input form for me.");return}
- if(t.dataset.go==="logs"){say("Show my logs.");return}
- if(t.dataset.go==="stats"){say("Show my stats.");return}
+ if(t.id==="tmgo"){const v=($("tm2")||{}).value||"";if(!v){$("tmmsg").textContent="Choose a team first.";return}$("tmmsg").textContent="Saving...";
+  if(TOKEN){try{const r=await callTool("set_my_team",{identityToken:TOKEN,team:v});if(r.isError){$("tmmsg").textContent=toolErr(r);return}
+    try{await req("ui/update-model-context",{content:[{type:"text",text:"6 Filters Test: the verified person's team is now "+v+"."}]},6000)}catch(_){}return goMenu()}catch(e){}}
+  await say("Set my team: "+v+". Please save it and show the menu.","Asked Claude to save your team");return}
+ if(t.dataset.go==="submit"){await say("Submit an idea: open the input form for me.","Asked Claude to open the input form");return}
+ if(t.dataset.go==="logs"){return goView("logs")}
+ if(t.dataset.go==="stats"){return goView("stats")}
  if(t.id==="tl"){tab="logs";return render()}if(t.id==="ts"){tab="stats";return render()}
  if(t.dataset.p){pill=t.dataset.p;return render()}
- if(t.dataset.a==="open"){say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.');return}
- if(t.dataset.a==="resub"){say('Resubmit my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+').');return}
+ if(t.dataset.a==="open"){await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.',"Asked Claude to open the report");return}
+ if(t.dataset.a==="resub"){await say('Change the inputs of my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and resubmit it.',"Asked Claude to open the form for this idea");return}
  if(t.dataset.a==="link"){try{await req("ui/open-link",{url:t.dataset.u},4000)}catch(x){window.open(t.dataset.u,"_blank")}return}
  if(t.classList.contains("row")){open=open===t.dataset.id?null:t.dataset.id;render()}
 });
@@ -297,7 +327,27 @@ document.addEventListener("click",async e=>{
 let nid=1;const pend=new Map();
 function req(method,params,ms){return new Promise((ok,no)=>{const id=nid++;pend.set(id,{ok,no});parent.postMessage({jsonrpc:"2.0",id,method,params},"*");setTimeout(()=>{if(pend.has(id)){pend.delete(id);no(new Error("timeout"))}},ms||5000)})}
 function note(method,params){parent.postMessage({jsonrpc:"2.0",method,params:params||{}},"*")}
-async function say(text){try{await req("ui/message",{role:"user",content:{type:"text",text}},8000)}catch(e){}}
+let TOKEN="",DIRECT=true,HOSTCAPS={};
+const toolText=r=>((r&&r.content)||[]).filter(c=>c.type==="text").map(c=>c.text).join("\n");
+async function callTool(name,args){return req("tools/call",{name,arguments:args||{}},30000)}
+function toolJson(r){try{return JSON.parse(toolText(r))}catch(e){return null}}
+function toolErr(r){const j=toolJson(r);return (j&&j.error)||toolText(r)||"Something went wrong."}
+/* Tell the person what happened, and give a copy box when the chat link does not work. */
+function banner(msg,copy,lazy){const b=$("bn");if(!b)return;if(!msg){b.innerHTML="";return size()}
+ const box=copy?'<textarea id="cpt" readonly>'+esc(copy)+'</textarea><div class="bar" style="margin:6px 0 0"><button class="btn p" id="cpb">Copy</button><span class="mu" id="cpm"></span></div>':"";
+ b.innerHTML='<div class="bnr">'+esc(msg)+(copy&&lazy?' <button class="xchip" id="cpshow">Nothing happened? Show the message to copy</button><div id="cpwrap" style="display:none">'+box+'</div>':box)+'</div>';size()}
+/* Post a message into the chat as the person. Content is a list of blocks (the MCP Apps format); older hosts get the single-block form. */
+async function say(text,what){
+ let ok=false,err="";
+ try{await req("ui/message",{role:"user",content:[{type:"text",text}]},8000);ok=true}
+ catch(e1){try{await req("ui/message",{role:"user",content:{type:"text",text}},8000);ok=true}catch(e2){err=String(e2&&e2.message||e1&&e1.message||"")}}
+ if(ok)banner((what||"Sent to Claude")+". Claude replies below.",text,true);
+ else banner("The page could not post to the chat ("+(err||"no reply")+"). Copy this into the chat box and press Enter:",text);
+ return ok}
+/* Give Claude the verified identity privately, so it can submit ideas as this person. */
+async function handoff(d){
+ const t="6 Filters Test: this person is verified by Slack code. Name: "+d.name+". Team: "+(d.team||"(not set)")+". Email: "+d.email+". identityToken: "+d.identityToken+". Use this identityToken in 6 Filter Test tool calls for this person. Do not ask them to verify again and do not write the token in chat.";
+ try{await req("ui/update-model-context",{content:[{type:"text",text:t}]},6000);return true}catch(e){return false}}
 function take(p){
  let d=p&&p.structuredContent;
  if(!d&&p&&p.content){for(const c of p.content){if(c.type==="text"){try{const j=JSON.parse(c.text);if(j&&(j.ideas||j.view))d=j}catch(e){}}}}
@@ -312,7 +362,7 @@ window.addEventListener("message",e=>{const m=e.data;if(!m||m.jsonrpc!=="2.0")re
  if(m.id!=null&&pend.has(m.id)){const p=pend.get(m.id);pend.delete(m.id);m.error?p.no(new Error(m.error.message||"error")):p.ok(m.result||{})}});
 async function init(){
  const p={protocolVersion:"2026-01-26",appInfo:{name:"six-filter-logs",version:"1.0.0"},appCapabilities:{}};
- try{await req("ui/initialize",p,2500)}catch(e){try{await req("initialize",{...p,capabilities:{},clientInfo:p.appInfo},2500)}catch(e2){}}
+ try{const ir=await req("ui/initialize",p,2500);HOSTCAPS=(ir&&ir.hostCapabilities)||{}}catch(e){try{await req("initialize",{...p,capabilities:{},clientInfo:p.appInfo},2500)}catch(e2){}}
  note("ui/notifications/initialized");size()}
 function size(){note("ui/notifications/size-changed",{width:Math.ceil(document.documentElement.scrollWidth),height:Math.ceil(document.documentElement.scrollHeight)})}
 new ResizeObserver(()=>size()).observe(document.body);
