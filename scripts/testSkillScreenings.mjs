@@ -11,7 +11,7 @@ process.env.SESSION_SECRET ||= "test-secret-test-secret-test-secret";
 const { initDb, query } = await import("../lib/db.js");
 const { callSkillTool } = await import("../lib/skillScreenings.js");
 await initDb();
-for (const t of ["sf_filter6","sf_decision","sf_idea_version","sf_idea"]) await query(`DROP TABLE IF EXISTS ${t}`);
+for (const t of ["sf_filter6","sf_decision","sf_idea_version","sf_idea_audit","sf_idea"]) await query(`DROP TABLE IF EXISTS ${t}`);
 await query(`DELETE FROM org_roster`); await query(`DELETE FROM business_head_teams`); await query(`DELETE FROM users WHERE email LIKE '%@t.test' OR email IN ('ingersal@cavinkare.com','harshini.c@cavinkare.com','sanjai.s@cavinkare.com','kavitha.k@cavinkare.com','navin.d@cavinkare.com')`);
 const U = (id, name, role, team) => ({ id, name, email: `${id}@t.test`, role, team });
 const users = {
@@ -147,7 +147,7 @@ assert.equal(await seen(users.bh,s2.ideaId),true,"BH of R&D sees unmatched idea 
 assert.equal(await seen(nv,s2.ideaId),false,"unmatched idea not visible to peers");
 const { listSkillIdeasForWeb } = await import("../lib/skillScreenings.js");
 const igWeb = (await listSkillIdeasForWeb(ig)).find(r=>r.ideaId===s1.ideaId);
-assert.equal(igWeb.submittedBy,"C Harshini"); assert.equal(igWeb.submittedTeam,"R&D");
+assert.equal(igWeb.submittedBy,"C Harshini"); assert.equal(igWeb.submittedTeam,"R&D"); assert.equal(igWeb.filterScores.length,5);
 assert.ok(!(await listSkillIdeasForWeb(nv)).some(r=>r.ideaId===s1.ideaId));
 assert.ok((await run(shared,"list_my_ideas",{submitterName:"C Harshini"})).ideas.every(i=>i.submittedBy==="C Harshini"));
 // zero data loss: records cannot be deleted or rewritten
@@ -203,6 +203,31 @@ await rejects(run(sh2,"list_my_ideas",{identityToken:"nope"}), /verify/i);
 const vv2 = await run(sh2,"submit_idea",payload({ideaId:v1.ideaId,identityToken:ver.identityToken,scores:sc(14,12,12,12,12),total:62,verdict:"WATCH"}));
 assert.equal(vv2.version,2);
 await rejects(run(sh2,"submit_idea",payload({ideaId:v1.ideaId})), /not found/); // unverified shared account cannot edit a verified person's idea
+// admin-only delete (soft), audit, idempotency freed, hidden everywhere
+const { deleteSkillIdeaForWeb, canDeleteIdeas } = await import("../lib/skillScreenings.js");
+const adminU = { email:"tanmay.v@cavinkare.com", role:"ADMIN", name:"Tanmay" };
+assert.equal(canDeleteIdeas(adminU),true);
+assert.equal(canDeleteIdeas({email:"other.admin@cavinkare.com",role:"ADMIN"}),false,"other admins cannot delete");
+assert.equal(canDeleteIdeas({email:"tanmay.v@cavinkare.com",role:"BM"}),false);
+await rejects(deleteSkillIdeaForWeb(hc, v1.ideaId), /only the platform admin/i);
+await rejects(deleteSkillIdeaForWeb(ig, v1.ideaId), /only the platform admin/i);
+const lst = await listSkillIdeasForWeb(adminU);
+assert.ok(lst.find(r=>r.ideaId===v1.ideaId).canDelete===true);
+assert.equal((await listSkillIdeasForWeb(hc)).find(r=>r.ideaId===v1.ideaId).canDelete,false);
+assert.equal(typeof lst[0].category,"string"); assert.equal(typeof lst[0].mine,"boolean");
+const del = await deleteSkillIdeaForWeb(adminU, v1.ideaId);
+assert.equal(del.deleted,true);
+assert.ok(!(await listSkillIdeasForWeb(adminU)).some(r=>r.ideaId===v1.ideaId),"gone from admin list");
+assert.ok(!(await listSkillIdeasForWeb(hc)).some(r=>r.ideaId===v1.ideaId),"gone from owner list");
+assert.equal((await run(sh2,"list_my_ideas",{identityToken:ver.identityToken})).ideas.some(i=>i.ideaId===v1.ideaId),false);
+await rejects(run(sh2,"get_idea",{ideaId:v1.ideaId,identityToken:ver.identityToken}), /not found/i);
+assert.equal((await query(`SELECT COUNT(*)::int n FROM sf_idea WHERE id=$1`,[v1.ideaId]))[0].n,1,"row kept");
+assert.equal((await query(`SELECT COUNT(*)::int n FROM sf_idea_version WHERE idea_id=$1`,[v1.ideaId]))[0].n,2,"versions kept");
+assert.equal((await query(`SELECT COUNT(*)::int n FROM sf_idea_audit WHERE idea_id=$1 AND action='delete'`,[v1.ideaId]))[0].n,1,"audit kept");
+await rejects(query(`DELETE FROM sf_idea WHERE id=$1`,[v1.ideaId]), /cannot be deleted/);
+await rejects(query(`DELETE FROM sf_idea_audit`), /cannot be deleted/);
+await rejects(query(`UPDATE sf_idea_version SET verdict='GO' WHERE idea_id=$1`,[v1.ideaId]), /cannot be changed/);
+await rejects(deleteSkillIdeaForWeb(adminU, v1.ideaId), /not found/i);
 globalThis.fetch = realFetch;
 // untouched platform tables
 assert.equal((await query(`SELECT COUNT(*)::int n FROM propositions`))[0].n,0);

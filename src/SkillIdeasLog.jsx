@@ -1,20 +1,53 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { Download, Loader2, RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Download, FileDown, Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
+import * as XLSX from "xlsx";
+import { CATEGORY_GROUPS, rowCategoryGroup } from "../lib/categoryGroup.js";
+import { SUBMITTER_DEPARTMENTS } from "../lib/propositionFields.js";
+import {
+  exportSkillInputsPdf,
+  exportSkillMonthInputsPdf,
+  exportSkillMonthOutputPdf,
+  exportSkillOutputPdf,
+} from "./exportSkillIdeaPdf.jsx";
 
-const VERDICT_COLOR = { GO: "#1f7a3d", WATCH: "#b7791f", "NO-GO": "#b3261e" };
-const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+const monthOf = (iso) => (iso ? String(iso).slice(0, 7) : "");
+const monthLabel = (k) => {
+  const [y, m] = String(k).split("-");
+  return y && m ? new Date(Number(y), Number(m) - 1, 1).toLocaleString(undefined, { month: "long", year: "numeric" }) : k;
+};
+const tone = (s) => (s >= 14 ? "pass" : s >= 10 ? "review" : "fail");
+const safe = (s) => String(s || "idea").replace(/[^A-Za-z0-9]+/g, "_").slice(0, 60);
+const flat = (v) => (v == null ? "" : typeof v === "string" ? v : JSON.stringify(v));
+const mgrReview = (r) =>
+  r.verdictBasis === "awaiting_business_head" ? "Waiting for business head" : r.verdictBasis && r.verdictBasis !== "skill" ? "Decided by business head" : "Not needed";
+
+const PILLS = [
+  { id: "ALL", label: "Ideas submitted" },
+  { id: "GO", label: "GO" },
+  { id: "NO-GO", label: "NO-GO" },
+  { id: "WATCH", label: "WATCH" },
+  { id: "BH", label: "Waiting for business head's approval" },
+];
 
 /**
- * Ideas recorded by the Claude skill, shown by who submitted them and their team.
- * The server decides what each person may see (own ideas, team lead's team, Business Head's division, Admin).
- * Read-only: nothing here changes or deletes a record.
+ * Ideas screened with the Claude skill, with the same options and filters as the Proposition log.
+ * The server decides what each person can see (own ideas, team lead's team, Business Head's division,
+ * Admin all). Only the platform admin gets a Delete button; a delete hides the idea and keeps an audit record.
  */
-export default function SkillIdeasLog() {
+export default function SkillIdeasLog({ currentUser = null }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState("");
+  const [status, setStatus] = useState("ALL");
+  const [scope, setScope] = useState("all");
+  const [team, setTeam] = useState("");
+  const [person, setPerson] = useState("");
+  const [month, setMonth] = useState("");
+  const [cat, setCat] = useState("");
+  const [busy, setBusy] = useState("");
   const [detail, setDetail] = useState({});
+  const [confirm, setConfirm] = useState(null);
+  const [typed, setTyped] = useState("");
 
   const load = () => {
     setError("");
@@ -25,114 +58,298 @@ export default function SkillIdeasLog() {
   };
   useEffect(load, []);
 
-  const shown = useMemo(() => {
+  const isAdmin = String(currentUser?.role || "").trim() === "ADMIN" || (rows || []).some((r) => r.canDelete);
+  const myTeams = [currentUser?.team, currentUser?.rosterTeam].map((t) => String(t || "").trim()).filter(Boolean);
+  const people = useMemo(() => [...new Set((rows || []).map((r) => r.submittedBy).filter(Boolean))].sort(), [rows]);
+  const months = useMemo(() => [...new Set((rows || []).map((r) => monthOf(r.recordedAt)).filter(Boolean))].sort().reverse(), [rows]);
+  const groupOf = (r) => rowCategoryGroup({ category: r.category }) || "";
+
+  const base = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (rows || []).filter(
-      (r) => !q || [r.proposition, r.submittedBy, r.submittedTeam, r.division, r.verdict].join(" ").toLowerCase().includes(q)
+      (r) =>
+        (scope === "all" || (scope === "mine" ? r.mine : r.mine || myTeams.includes(r.submittedTeam))) &&
+        (!team || r.submittedTeam === team) &&
+        (!person || r.submittedBy === person) &&
+        (!month || monthOf(r.recordedAt) === month) &&
+        (!cat || groupOf(r) === cat) &&
+        (!q || [r.proposition, r.submittedBy, r.submittedTeam, r.division, r.category, r.verdict].join(" ").toLowerCase().includes(q))
     );
-  }, [rows, query]);
+  }, [rows, query, scope, team, person, month, cat]);
 
-  const toggle = (id) => {
-    setOpen(open === id ? "" : id);
-    if (open !== id && !detail[id]) {
-      fetch(`/api/skill-ideas?id=${encodeURIComponent(id)}`, { credentials: "include" })
-        .then((r) => r.json())
-        .then((j) => setDetail((d) => ({ ...d, [id]: j })));
+  const counts = useMemo(() => {
+    const c = { ALL: base.length, GO: 0, WATCH: 0, "NO-GO": 0, BH: 0 };
+    for (const r of base) {
+      c[r.verdict] = (c[r.verdict] || 0) + 1;
+      if (r.verdictBasis === "awaiting_business_head") c.BH += 1;
+    }
+    return c;
+  }, [base]);
+  const shown = useMemo(
+    () => base.filter((r) => status === "ALL" || (status === "BH" ? r.verdictBasis === "awaiting_business_head" : r.verdict === status)),
+    [base, status]
+  );
+  const monthRows = useMemo(() => (month ? shown : []), [shown, month]);
+  const filtered = Boolean(query.trim() || team || person || month || cat || status !== "ALL" || scope !== "all");
+
+  const fetchDetail = async (id) => {
+    if (detail[id]) return detail[id];
+    const r = await fetch(`/api/skill-ideas?id=${encodeURIComponent(id)}`, { credentials: "include" });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Could not load the idea.");
+    setDetail((d) => ({ ...d, [id]: j }));
+    return j;
+  };
+  const run = async (key, fn) => {
+    setBusy(key);
+    setError("");
+    try { await fn(); } catch (e) { setError(e.message || "Export failed."); } finally { setBusy(""); }
+  };
+  const save = (wb, name) => XLSX.writeFile(wb, name);
+  const summaryRow = (r) => ({
+    "Idea ID": r.ideaId, Proposition: r.proposition, "Submitted by": r.submittedBy, Team: r.submittedTeam,
+    Division: r.division, Category: r.category, Verdict: r.verdict, Score: r.total, "Out of": r.totalMax,
+    F1: r.filterScores?.[0], F2: r.filterScores?.[1], F3: r.filterScores?.[2], F4: r.filterScores?.[3], F5: r.filterScores?.[4],
+    "Manager review": mgrReview(r), Version: r.version, Identity: r.identityBasis, Recorded: r.recordedAt,
+  });
+  const exportExcel = () => run("excel", async () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(shown.map(summaryRow)), "Skill screenings");
+    save(wb, `skill-screenings-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  });
+  const inputsSheet = async (list) => {
+    const docs = [];
+    for (const r of list) docs.push(await fetchDetail(r.ideaId));
+    const out = docs.map((d) => ({ Proposition: d.proposition, "Submitted by": d.submittedBy, Team: d.submittedTeam, Recorded: d.recordedAt, ...Object.fromEntries(Object.entries(d.inputs || {}).map(([k, v]) => [k, flat(v)])) }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(out), "Inputs");
+    return { wb, docs };
+  };
+  const rowInputsExcel = (r) => run(`xl-${r.ideaId}`, async () => {
+    const d = await fetchDetail(r.ideaId);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Field", "Value"], ...Object.entries(d.inputs || {}).map(([k, v]) => [k, flat(v)])]), "Inputs");
+    save(wb, `inputs_${safe(r.proposition)}.xlsx`);
+  });
+  const monthInputsExcel = () => run("m-xl", async () => save((await inputsSheet(monthRows)).wb, `skill-inputs-${month}.xlsx`));
+  const docsFor = async (list) => { const o = []; for (const r of list) o.push(await fetchDetail(r.ideaId)); return o; };
+  const monthInputsPdf = () => run("m-in", async () => exportSkillMonthInputsPdf(await docsFor(monthRows), month));
+  const monthOutputPdf = () => run("m-out", async () => exportSkillMonthOutputPdf(await docsFor(monthRows), month));
+
+  const doDelete = async () => {
+    const r = confirm;
+    setBusy(`del-${r.ideaId}`);
+    setError("");
+    try {
+      const res = await fetch(`/api/skill-ideas?id=${encodeURIComponent(r.ideaId)}`, { method: "DELETE", credentials: "include" });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Could not delete.");
+      setConfirm(null);
+      setTyped("");
+      load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy("");
     }
   };
 
-  const exportCsv = () => {
-    const head = ["Idea ID", "Proposition", "Submitted by", "Team", "Division", "Verdict", "Score", "Out of", "Version", "Identity", "Recorded at"];
-    const lines = [head.map(csvCell).join(",")].concat(
-      shown.map((r) =>
-        [r.ideaId, r.proposition, r.submittedBy, r.submittedTeam, r.division, r.verdict, r.total, r.totalMax, r.version, r.identityBasis, r.recordedAt]
-          .map(csvCell)
-          .join(",")
-      )
-    );
-    const url = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `skill-screenings-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const anyBusy = Boolean(busy);
+  const spin = (key, icon) => (busy === key ? <Loader2 size={13} className="spin" /> : icon);
 
   return (
-    <section className="log-card" data-testid="skill-ideas-log" style={{ marginTop: 16 }}>
+    <section className="log-card" data-testid="skill-ideas-log" style={{ marginBottom: 16 }}>
       <div className="log-card-head">
         <div>
-          <p className="mono log-stat-kicker">Recorded by the Claude skill</p>
+          <p className="mono log-stat-kicker">Screened in Claude (6 Filters skill)</p>
           <h2 className="log-title">Skill screenings</h2>
           <p className="log-sub">
-            Ideas screened in Claude, shown by who submitted them and their team. You see your own ideas; team leads see
-            their team; Business Heads see their division. These are stored permanently and cannot be deleted.
+            Every idea screened with the Claude skill is saved here automatically, by who submitted it and their team.
+            You see your own ideas; team leads see their team; Business Heads see their division. Only the platform admin can delete an idea.
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <button type="button" className="btn" onClick={load}><RefreshCw size={14} /> Refresh</button>
-          <button type="button" className="btn" onClick={exportCsv} disabled={!shown.length}><Download size={14} /> Export CSV</button>
+        <div className="log-head-actions">
+          <button type="button" className="log-btn" onClick={load} disabled={anyBusy}><RefreshCw size={15} /> Refresh</button>
+          <button type="button" className="log-btn" onClick={exportExcel} disabled={anyBusy || !shown.length} title="Export matching ideas to Excel">
+            {spin("excel", <Download size={15} />)}
+            {shown.length && filtered ? `Export Excel (${shown.length})` : "Export Excel"}
+          </button>
+          {isAdmin ? (
+            <>
+              <button type="button" className="log-btn" onClick={monthInputsExcel} disabled={anyBusy || !month || !monthRows.length} title={month ? `Export all ${monthLabel(month)} entered inputs to Excel` : "Choose a month first"}>
+                {spin("m-xl", <Download size={15} />)} Month Inputs Excel{month ? ` (${monthRows.length})` : ""}
+              </button>
+              <button type="button" className="log-btn" onClick={monthInputsPdf} disabled={anyBusy || !month || !monthRows.length} title={month ? `Export all ${monthLabel(month)} entered inputs as one PDF` : "Choose a month first"}>
+                {spin("m-in", <FileDown size={15} />)} Month Inputs PDF{month ? ` (${monthRows.length})` : ""}
+              </button>
+              <button type="button" className="log-btn" onClick={monthOutputPdf} disabled={anyBusy || !month || !monthRows.length} title={month ? `Export ${monthLabel(month)} Go/No-Go outputs as one PDF` : "Choose a month first"}>
+                {spin("m-out", <FileDown size={15} />)} Month Output PDF
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
-      <input
-        className="log-search"
-        style={{ width: "100%", margin: "8px 0" }}
-        placeholder="Search idea, name, team or verdict"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
+
+      {confirm ? (
+        <form className="log-delete-all" onSubmit={(e) => { e.preventDefault(); if (typed === "DELETE") doDelete(); }}>
+          <p className="log-sub">
+            Delete “{confirm.proposition}” ({confirm.submittedBy}, {confirm.submittedTeam})? It disappears from every view. An audit record is kept.
+          </p>
+          <label className="log-lock-label">
+            Confirmation
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} aria-label="Type DELETE" placeholder="Type DELETE" />
+          </label>
+          <div className="log-delete-all-actions">
+            <button type="submit" className="log-btn log-btn-danger" disabled={typed !== "DELETE" || anyBusy}>
+              {spin(`del-${confirm.ideaId}`, <Trash2 size={15} />)} Delete idea
+            </button>
+            <button type="button" className="log-btn" onClick={() => { setConfirm(null); setTyped(""); }}>Cancel</button>
+          </div>
+        </form>
+      ) : null}
+
+      <div className="log-toolbar">
+        <label className="log-search">
+          <Search size={15} aria-hidden="true" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, team, or idea" aria-label="Search name, team, or idea" />
+        </label>
+        <div className="log-scoped-filters">
+          <label><span className="sr-only">View</span>
+            <select value={scope} onChange={(e) => setScope(e.target.value)} aria-label="View">
+              <option value="mine">Mine</option>
+              <option value="team">My team's</option>
+              <option value="all">All I can see</option>
+            </select>
+          </label>
+          <label><span className="sr-only">Team-wise ideas</span>
+            <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team-wise ideas submitted">
+              <option value="">Team-wise ideas — all teams</option>
+              {SUBMITTER_DEPARTMENTS.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </label>
+          <label><span className="sr-only">Month-wise ideas</span>
+            <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month-wise ideas submitted">
+              <option value="">Month-wise ideas — all months</option>
+              {months.map((k) => <option key={k} value={k}>{monthLabel(k)}</option>)}
+            </select>
+          </label>
+          <label><span className="sr-only">Submitter</span>
+            <select value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Filter by submitter">
+              <option value="">All submitters</option>
+              {people.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+          </label>
+          <label><span className="sr-only">Category</span>
+            <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category">
+              <option value="">All categories</option>
+              {CATEGORY_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="log-pills" role="tablist" aria-label="Skill screening status filter">
+          {PILLS.map((p) => (
+            <button key={p.id} type="button" role="tab" aria-selected={status === p.id}
+              className={`log-pill${status === p.id ? " is-active" : ""}`}
+              onClick={() => setStatus(status === p.id ? "ALL" : p.id)}>
+              {p.label}<span className="mono">{counts[p.id] ?? 0}</span>
+            </button>
+          ))}
+        </div>
+        <div className="log-toolbar-meta">
+          <span className="mono log-sort">Sorted by last updated</span>
+          <div className="log-legend" aria-label="Filter bar colour key">
+            <span><i className="tone-pass" /> 14+ of 20</span>
+            <span><i className="tone-review" /> 10–13</span>
+            <span><i className="tone-fail" /> Below 10</span>
+          </div>
+        </div>
+      </div>
+
       {error ? <p style={{ color: "#b3261e" }}>{error}</p> : null}
       {rows === null && !error ? <p><Loader2 size={14} className="spin" /> Loading…</p> : null}
-      {rows && !shown.length ? <p className="log-sub">No skill-screened ideas to show yet.</p> : null}
+      {rows && !shown.length ? (
+        <div className="log-empty">{rows.length === 0 ? "No skill-screened ideas yet." : "No rows match this search or filter."}</div>
+      ) : null}
       {shown.length ? (
-        <table className="log-table" style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr style={{ textAlign: "left" }}>
-              <th>Proposition</th><th>Submitted by</th><th>Team</th><th>Verdict</th><th>Score</th><th>Ver.</th><th>Recorded</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r) => (
-              <Fragment key={r.ideaId}>
-                <tr onClick={() => toggle(r.ideaId)} style={{ cursor: "pointer", borderTop: "1px solid #ddd" }}>
-                  <td><strong>{r.proposition}</strong><br /><span className="log-sub">{r.division}</span></td>
-                  <td>
-                    {r.submittedBy}
-                    {r.identityBasis === "verified" ? <span title="Identity confirmed with a Slack code" style={{ color: "#1f7a3d" }}> ✓ verified</span> : null}
-                    {r.identityBasis === "declared_unmatched" || r.identityBasis === "declared_matched" ? (
-                      <span className="log-sub" title="Name was typed, not confirmed by a Slack code"> (not verified)</span>
-                    ) : null}
-                  </td>
-                  <td>{r.submittedTeam}</td>
-                  <td style={{ color: VERDICT_COLOR[r.verdict], fontWeight: 600 }}>
-                    {r.verdict}{r.verdictBasis === "awaiting_business_head" ? " (awaiting BH)" : ""}
-                  </td>
-                  <td>{r.total} / {r.totalMax}</td>
-                  <td>{r.version}</td>
-                  <td>{r.recordedAt ? new Date(r.recordedAt).toLocaleDateString() : ""}</td>
-                </tr>
-                {open === r.ideaId ? (
-                  <tr>
-                    <td colSpan={7} style={{ background: "#faf8f3", padding: 12 }}>
-                      {!detail[r.ideaId] ? "Loading…" : (
-                        <>
-                          <p><strong>Biggest gap:</strong> {detail[r.ideaId].biggestGap || "none recorded"}</p>
-                          {detail[r.ideaId].decision ? (
-                            <p><strong>Business Head decision:</strong> {detail[r.ideaId].decision.decision} by {detail[r.ideaId].decision.by}. {detail[r.ideaId].decision.comment}</p>
-                          ) : null}
-                          <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, maxHeight: 360, overflow: "auto" }}>
-                            {detail[r.ideaId].reportMarkdown || JSON.stringify(detail[r.ideaId].scores, null, 2)}
-                          </pre>
-                          <p className="log-sub">For the full PDF, ask Claude: “download the PDF for {r.proposition}”.</p>
-                        </>
+        <div className="log-table-wrap">
+          <table className="log-table" aria-rowcount={shown.length}>
+            <thead>
+              <tr>
+                <th>Status</th><th>Proposition</th><th>Team</th><th>Created by</th>
+                <th title="Manager review">Mgr review</th><th>Filters</th><th>Submitted</th>
+                <th className="log-th-actions">Export</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => {
+                const when = r.recordedAt ? new Date(r.recordedAt) : null;
+                const pct = r.totalMax ? Math.round((r.total / r.totalMax) * 100) : null;
+                const group = groupOf(r);
+                return (
+                  <tr key={r.ideaId} className="log-tr">
+                    <td>
+                      <div className="log-status-cell">
+                        <span className={`research-badge log-verdict used tone-${r.verdict}`}>{r.verdict}</span>
+                        {pct != null ? <span className="log-score-chip">Score {pct}%</span> : null}
+                        <span className="log-score-chip">v{r.version}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="log-open log-prop-cell">
+                        <span className="log-prop-name">{r.proposition || "Untitled idea"}</span>
+                        <span className="log-prop-owner">{r.submittedBy || "—"}</span>
+                        {r.category || group ? <span className="log-prop-group">{r.category && group ? `${r.category} · ${group}` : r.category || group}</span> : null}
+                      </div>
+                    </td>
+                    <td className="mono log-dept-cell">
+                      <span className="log-dept-team">{r.submittedTeam || "—"}</span>
+                      {r.division && r.division !== r.submittedTeam ? <span className="log-dept-division">{r.division}</span> : null}
+                    </td>
+                    <td>
+                      {r.submittedBy || "—"}
+                      {r.identityBasis === "verified" ? <span title="Identity confirmed with a Slack code" style={{ color: "#1f7a3d" }}> ✓ verified</span> : (
+                        <span className="log-sub" title="Name was typed, not confirmed by a Slack code"> (not verified)</span>
                       )}
                     </td>
+                    <td><span className="log-mgr-review">{mgrReview(r)}</span></td>
+                    <td>
+                      <div className="log-filters-cell">
+                        <div className="log-seg" title={(r.filterScores || []).map((s, i) => `F${i + 1}: ${s}/20`).join("  ")}>
+                          {(r.filterScores || []).map((s, i) => <span key={i} className={`log-seg-bit tone-${tone(s)}`} />)}
+                        </div>
+                        <div className="log-stage">{r.total} / {r.totalMax}</div>
+                      </div>
+                    </td>
+                    <td className="mono log-submitted">
+                      <span>{when ? when.toLocaleDateString() : ""}</span>
+                      <span>{when ? when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
+                    </td>
+                    <td className="log-actions-cell">
+                      <div className="log-row-actions">
+                        <button type="button" className="log-export-btn log-export-btn-output" title="Export Go/No-Go output page as PDF" disabled={anyBusy}
+                          onClick={() => run(`o-${r.ideaId}`, async () => exportSkillOutputPdf(await fetchDetail(r.ideaId)))}>
+                          {spin(`o-${r.ideaId}`, <FileDown size={13} />)}<span>Output PDF</span>
+                        </button>
+                        <button type="button" className="log-export-btn" title="Export entered inputs as PDF" disabled={anyBusy}
+                          onClick={() => run(`i-${r.ideaId}`, async () => exportSkillInputsPdf(await fetchDetail(r.ideaId)))}>
+                          {spin(`i-${r.ideaId}`, <FileDown size={13} />)}<span>Inputs PDF</span>
+                        </button>
+                        <button type="button" className="log-export-btn" title="Export entered inputs to Excel" disabled={anyBusy} onClick={() => rowInputsExcel(r)}>
+                          {spin(`xl-${r.ideaId}`, <Download size={13} />)}<span>Inputs Excel</span>
+                        </button>
+                        {r.canDelete ? (
+                          <button type="button" className="log-del" title="Delete this idea" disabled={anyBusy} onClick={() => { setConfirm(r); setTyped(""); }}>
+                            <Trash2 size={13} /><span>Delete</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    </td>
                   </tr>
-                ) : null}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </section>
   );

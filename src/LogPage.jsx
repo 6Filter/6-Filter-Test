@@ -569,20 +569,14 @@ export default function LogPage({
           <AlertTriangle size={14} /> Database unavailable
         </div>
       ) : null}
-      <p className="log-export-notice" role="status">
-        Kindly export your ideas to make sure you always have a copy — ideas will be wiped out
-        {ideasWipeLabel ? (
-          <>
-            {" "}
-            on <strong>{ideasWipeLabel}</strong>
-          </>
-        ) : (
-          " because of no storage"
-        )}
-        .
-      </p>
+      {ideasWipeLabel ? (
+        <p className="log-export-notice" role="status">
+          Kindly export your ideas to make sure you always have a copy — ideas will be wiped out on{" "}
+          <strong>{ideasWipeLabel}</strong>.
+        </p>
+      ) : null}
 
-      <SkillIdeasLog />
+      <SkillIdeasLog currentUser={currentUser} />
 
       <section className="log-card">
         <div className="log-card-head">
