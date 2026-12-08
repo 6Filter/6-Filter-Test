@@ -36,13 +36,40 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 .bl .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 .rc{border-color:var(--ng)}.rc h3{color:var(--ng)}
 .bt{width:100%;border-collapse:collapse;font-size:12px}.bt th,.bt td{padding:4px 6px;text-align:center;border-bottom:1px solid var(--bd)}.bt th:first-child,.bt td:first-child{text-align:left}
+
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-bottom:10px}.grid2 .sec{margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-bottom:10px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;position:relative;overflow:hidden}
+.kpi small{display:block;font:600 10px ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.kpi b{display:block;font-size:28px;line-height:1.15;margin:2px 0}.kpi span{color:var(--mu);font-size:11px}
+.kpi.go b{color:var(--go)}.kpi.wa b{color:var(--wa)}.kpi.ng b{color:var(--ng)}
+.kpi svg{position:absolute;right:6px;bottom:6px;opacity:.7}
+.seg2{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.seg2 .mu{margin-right:4px}
+.cap{font-size:11px;color:var(--mu);margin:-2px 0 6px}
+.chart text{fill:var(--mu);font:10px system-ui}.chart .v{fill:var(--tx);font-weight:700}
+.chart .grid{stroke:var(--bd);stroke-dasharray:2 3}
+.gr{transform-origin:50% 100%;transform-box:fill-box;animation:gr .7s ease-out both}@keyframes gr{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.gx{animation:gx .7s ease-out both}@keyframes gx{from{width:0}}
+.bnd{display:flex;height:30px;border-radius:8px;overflow:hidden;margin:4px 0 8px;background:var(--bd)}
+.bnd button{border:0;color:#fff;font:700 12px system-ui;cursor:pointer;padding:0;min-width:0;transition:flex .5s}.bnd button:hover{filter:brightness(1.12)}
+.bcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px}
+.bcard{border:1px solid var(--bd);border-radius:10px;padding:6px 8px;background:var(--bg);text-align:left;cursor:pointer;font:inherit;color:var(--tx)}.bcard:hover{border-color:var(--ac)}
+.bcard i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.bcard b{display:block;font-size:20px}.bcard span{color:var(--mu);font-size:11px}
+.lst{list-style:none;margin:0;padding:0}.lst li{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--bd)}.lst li:last-child{border:0}
+.lst .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lst .sc{font-weight:700}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%}
+#tip{position:fixed;pointer-events:none;background:var(--tx);color:var(--bg);padding:4px 8px;border-radius:6px;font-size:11px;display:none;z-index:9;max-width:220px}
+.rc li,.you li{margin:5px 0}.you{border-color:var(--ac)}.you h3{color:var(--ac)}
+.xchip{border:1px solid var(--ac);color:var(--ac);background:none;border-radius:999px;padding:1px 8px;font:inherit;font-size:11px;cursor:pointer;margin-left:6px}
 @media(max-width:620px){.hide-s{display:none}}
 </style></head><body>
 <div class="top"><div><h1>6 Filters Test: <span id="ttl">Logs</span></h1><div class="sub" id="who">Loading...</div></div>
 <div class="tabs" id="tabs"><button id="tm">Menu</button> <button id="tl" class="on">Logs</button> <button id="ts">Stats</button></div></div>
+<div id="tip"></div>
 <div id="app"><div class="note">Loading your ideas...</div></div>
 <script>
-let D=null,tab="logs",pill="ALL",open=null;const F={q:"",team:"",month:"",by:"",cat:"",scope:"all"};
+let D=null,tab="logs",pill="ALL",open=null;const F={q:"",team:"",month:"",by:"",cat:"",scope:"all",band:""};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pc=r=>r.m?Math.round(r.t/r.m*100):0;
@@ -52,14 +79,14 @@ const rsText=r=>r.rs>0?(r.rs+" resubmission"+(r.rs===1?"":"s")):"No resubmission
 const chText=r=>r.rs>0?((r.sc>0?"Score up "+r.sc:r.sc<0?"Score down "+Math.abs(r.sc):"Score unchanged")+" after "+r.rs+" resubmission"+(r.rs===1?"":"s")):"";
 const bhText=r=>r.bh==="awaiting_business_head"?"Waiting for business head":r.bh&&r.bh!=="skill"?"Decided by business head":"Not needed";
 function uniq(k){return [...new Set(D.ideas.map(r=>k(r)).filter(Boolean))].sort()}
-function base(){const q=F.q.toLowerCase();return D.ideas.filter(r=>(F.scope==="all"||(F.scope==="mine"&&r.mine))&&(!F.team||r.team===F.team)&&(!F.by||r.by===F.by)&&(!F.month||mon(r.at)===F.month)&&(!F.cat||r.cat===F.cat)&&(!q||[r.p,r.by,r.team,r.div,r.cat,r.v].join(" ").toLowerCase().includes(q)))}
+function base(){const q=F.q.toLowerCase();return D.ideas.filter(r=>(F.scope==="all"||(F.scope==="mine"&&r.mine))&&(!F.team||r.team===F.team)&&(!F.by||r.by===F.by)&&(!F.month||mon(r.at)===F.month)&&(!F.cat||r.cat===F.cat)&&(!F.band||BK[bi(pc(r))]===F.band)&&(!q||[r.p,r.by,r.team,r.div,r.cat,r.v].join(" ").toLowerCase().includes(q)))}
 function opts(list,cur,all){return '<option value="">'+all+'</option>'+list.map(x=>'<option'+(x===cur?" selected":"")+' value="'+esc(x)+'">'+esc(x)+'</option>').join("")}
 function logs(){
  const b=base();const c={ALL:b.length,GO:0,WATCH:0,"NO-GO":0,BH:0,RS:0};
  b.forEach(r=>{c[r.v]=(c[r.v]||0)+1;if(r.bh==="awaiting_business_head")c.BH++;if(r.rs>0)c.RS++});
  const shown=b.filter(r=>pill==="ALL"||(pill==="BH"?r.bh==="awaiting_business_head":pill==="RS"?r.rs>0:r.v===pill));
  const P=[["ALL","Ideas submitted"],["GO","GO"],["NO-GO","NO-GO"],["WATCH","WATCH"],["BH","Waiting for business head"],["RS","Resubmitted"]];
- let h='<div class="bar"><input class="q" id="q" placeholder="Search name, team or idea" value="'+esc(F.q)+'">'
+ let h=(F.band?'<div class="bar"><span class="chip">Band: '+BN[BK.indexOf(F.band)]+'</span><button class="xchip" id="xband">Clear band</button></div>':"")+'<div class="bar"><input class="q" id="q" placeholder="Search name, team or idea" value="'+esc(F.q)+'">'
   +'<select id="scope"><option value="all">All I can see</option><option value="mine"'+(F.scope==="mine"?" selected":"")+'>Mine</option></select>'
   +'<select id="team">'+opts(uniq(r=>r.team),F.team,"All teams")+'</select>'
   +'<select id="month">'+opts(uniq(r=>mon(r.at)).reverse(),F.month,"All months")+'</select>'
@@ -103,31 +130,108 @@ function tnode(n,depth){
  return '<li><details'+(depth<2?" open":"")+'><summary>'+line+'</summary><ul>'+n.kids.map(k=>tnode(k,depth+1)).join("")+'</ul></details></li>';
 }
 const BC=["#1a7f4b","#4f9d3a","#c9a227","#d9822b","#c4452d","#7a1f1f"];
-function bandsHtml(s){
- const B=s.bands||[];if(!B.length||!s.total)return"";
- let h='<div class="sec"><h3>Score distribution ('+s.total+' idea'+(s.total===1?"":"s")+')</h3><div class="mu">Score bands for this dashboard only. They are not verdicts: GO, WATCH and NO-GO still come from the screening.</div><div class="bd">'
-  +B.map((b,i)=>b.n?'<i title="'+b.label+': '+b.n+'" style="background:'+BC[i]+';width:'+b.pct+'%">'+(b.pct>=8?b.n:"")+'</i>':"").join("")+'</div><div class="bl">'
-  +B.map((b,i)=>'<div><span><i class="sw" style="background:'+BC[i]+'"></i>'+b.label+' ('+b.range+')</span><b>'+b.n+'</b><span>'+b.pct+'% of ideas</span></div>').join("")+'</div></div>';
- const T=s.bandsByTeam||[];
- if(T.length>1)h+='<div class="sec"><h3>Score bands by team</h3><table class="bt"><tr><th>Team</th>'+B.map((b,i)=>'<th style="color:'+BC[i]+'">'+b.label+'</th>').join("")+'<th>Avg</th></tr>'
-  +T.map(t=>'<tr><td>'+esc(t.key)+' ('+t.n+')</td>'+t.c.map(c=>'<td>'+(c||"-")+'</td>').join("")+'<td>'+t.avg+'</td></tr>').join("")+'</table></div>';
- return h;
-}
+const BN=["Excellent","Good","Average","Bad","Very bad","Pathetic"],BK=["excellent","good","average","bad","verybad","pathetic"];
+const bi=x=>x>80?0:x>=60?1:x>=50?2:x>=30?3:x>=20?4:5; /* labels for this dashboard only, never a verdict */
+const S={per:"all",team:""};
+const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const r1=x=>Math.round(x*10)/10;
+const med=a=>{if(!a.length)return 0;const q=[...a].sort((x,y)=>x-y),m=q.length>>1;return q.length%2?q[m]:(q[m-1]+q[m])/2};
+const nowM=()=>new Date(Date.now()+19800000).toISOString().slice(0,7);
+const mAdd=(m,k)=>{const [y,mm]=m.split("-").map(Number);const d=new Date(Date.UTC(y,mm-1+k,1));return d.toISOString().slice(0,7)};
+const mLab=m=>{const [y,mm]=m.split("-").map(Number);return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][mm-1]+" "+y};
+function inPer(d){const n=nowM(),m=d.slice(0,7);return S.per==="all"||(S.per==="m0"&&m===n)||(S.per==="l3"&&m>=mAdd(n,-2)&&m<=n)}
+function tip(e){const t=$("tip"),el=e.target.closest("[data-tip]");if(!el){t.style.display="none";return}t.textContent=el.dataset.tip;t.style.display="block";t.style.left=Math.min(e.clientX+12,window.innerWidth-230)+"px";t.style.top=(e.clientY+14)+"px"}
+document.addEventListener("mousemove",tip);document.addEventListener("mouseleave",()=>{$("tip").style.display="none"});
+function groupBy(a,k){const m=new Map();a.forEach(x=>{const key=k(x)||"Not set";if(!m.has(key))m.set(key,[]);m.get(key).push(x)});return [...m.entries()].map(([key,l])=>({key,l,n:l.length,g:l.filter(x=>x.v==="G").length,w:l.filter(x=>x.v==="W").length,x:l.filter(x=>x.v==="N").length,a:r1(avgOf(l.map(x=>x.s)))})).sort((p,q)=>q.n-p.n)}
+function monthSeries(all){const ms=all.map(x=>x.d.slice(0,7)).filter(Boolean).sort();const n=nowM();let first=ms[0]||n;if(first<mAdd(n,-11))first=mAdd(n,-11);const out=[];for(let m=first;m<=n;m=mAdd(m,1))out.push({m,l:all.filter(x=>x.d.slice(0,7)===m)});return out}
+function barChart(ser){
+ const W=520,H=190,pl=30,pb=26,pt=26,n=ser.length,bw=Math.min(54,(W-pl-10)/n*0.62),gap=(W-pl-10)/n;
+ const mx=Math.max(1,...ser.map(x=>x.l.length));const y=v=>pt+(H-pt-pb)*(1-v/mx);
+ const avg3=ser.map((x,i)=>{const w=ser.slice(Math.max(0,i-2),i+1);return avgOf(w.map(z=>z.l.length))});
+ let o='<svg class="chart" viewBox="0 0 '+W+' '+H+'" width="100%"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--card)"/><rect width="2.5" height="6" fill="var(--ac)"/></pattern></defs>';
+ [0,.5,1].forEach(f=>{const yy=y(mx*f);o+='<line class="grid" x1="'+pl+'" x2="'+(W-6)+'" y1="'+yy+'" y2="'+yy+'"/><text x="'+(pl-4)+'" y="'+(yy+3)+'" text-anchor="end">'+Math.round(mx*f)+'</text>'});
+ ser.forEach((x,i)=>{const cx=pl+gap*i+gap/2,h=(H-pt-pb)*(x.l.length/mx),cur=x.m===nowM();
+  o+='<rect class="gr" data-tip="'+mLab(x.m)+': '+x.l.length+' ideas'+(x.l.length?', average score '+r1(avgOf(x.l.map(z=>z.s))):"")+'" x="'+(cx-bw/2)+'" y="'+(H-pb-h)+'" width="'+bw+'" height="'+Math.max(h,x.l.length?2:0)+'" rx="3" fill="'+(cur?"url(#hatch)":"var(--ac)")+'" stroke="var(--ac)" stroke-width="'+(cur?1:0)+'" style="animation-delay:'+i*40+'ms"/>'
+   +'<text class="v" x="'+cx+'" y="'+(H-pb-h-4)+'" text-anchor="middle">'+x.l.length+'</text><text x="'+cx+'" y="'+(H-8)+'" text-anchor="middle">'+mLab(x.m).slice(0,3)+" "+x.m.slice(2,4)+'</text>';
+  if(i===n-1&&n>1){const p=ser[i-1].l.length,d=x.l.length-p;o+='<text x="'+cx+'" y="'+(H-pb-h-15)+'" text-anchor="middle" style="fill:var(--'+(d>=0?"go":"ng")+')">'+(d>=0?"+":"")+d+(p?" ("+(d>=0?"+":"")+Math.round(d/p*100)+"%)":"")+'</text>'}});
+ if(n>1)o+='<polyline fill="none" stroke="var(--tx)" stroke-width="1.5" stroke-dasharray="4 3" points="'+avg3.map((v,i)=>(pl+gap*i+gap/2)+","+y(v)).join(" ")+'"/>';
+ return o+'</svg><div class="cap">Bars are ideas screened per month. The dashed line is the three-month average. The hatched bar is the month in progress.</div>'}
+function lineChart(ser){
+ const W=520,H=170,pl=30,pb=24,pt=12,n=ser.length,gap=(W-pl-14)/Math.max(1,n-1);
+ const pts=ser.map((x,i)=>({m:x.m,v:x.l.length?avgOf(x.l.map(z=>z.s)):null,i})).filter(p=>p.v!=null);
+ const y=v=>pt+(H-pt-pb)*(1-v/100);const px=i=>pl+(n===1?(W-pl)/2:gap*i);
+ let o='<svg class="chart" viewBox="0 0 '+W+' '+H+'" width="100%">';
+ [0,25,50,75,100].forEach(v=>{o+='<line class="grid" x1="'+pl+'" x2="'+(W-6)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(pl-4)+'" y="'+(y(v)+3)+'" text-anchor="end">'+v+'</text>'});
+ if(pts.length>1)o+='<polyline fill="none" stroke="var(--ac)" stroke-width="2.2" points="'+pts.map(p=>px(p.i)+","+y(p.v)).join(" ")+'"/>';
+ pts.forEach(p=>{o+='<circle cx="'+px(p.i)+'" cy="'+y(p.v)+'" r="4.5" fill="var(--ac)" data-tip="'+mLab(p.m)+': average score '+r1(p.v)+'"/><text class="v" x="'+px(p.i)+'" y="'+(y(p.v)-8)+'" text-anchor="middle">'+r1(p.v)+'</text>'});
+ ser.forEach((x,i)=>{o+='<text x="'+px(i)+'" y="'+(H-6)+'" text-anchor="middle">'+mLab(x.m).slice(0,3)+" "+x.m.slice(2,4)+'</text>'});
+ return o+'</svg>'}
+function radar(fa){
+ const cx=120,cy=108,R=78,N=5,ang=i=>-Math.PI/2+i*2*Math.PI/N,pt=(i,f)=>[cx+Math.cos(ang(i))*R*f,cy+Math.sin(ang(i))*R*f];
+ const names=["F1 Success","F2 Margin","F3 Price","F4 Shifts","F5 Revenue"];const lo=fa.indexOf(Math.min(...fa));
+ let o='<svg class="chart" viewBox="0 0 240 216" width="100%" style="max-width:300px;display:block;margin:auto">';
+ [.25,.5,.75,1].forEach(f=>{o+='<polygon fill="none" class="grid" stroke="var(--bd)" points="'+[0,1,2,3,4].map(i=>pt(i,f).join(",")).join(" ")+'"/>'});
+ for(let i=0;i<N;i++){const [x,y]=pt(i,1.18);o+='<line class="grid" x1="'+cx+'" y1="'+cy+'" x2="'+pt(i,1)[0]+'" y2="'+pt(i,1)[1]+'"/><text x="'+x+'" y="'+y+'" text-anchor="middle" style="fill:var(--'+(i===lo?"ng":"mu")+');font-weight:'+(i===lo?700:400)+'">'+names[i]+'</text>'}
+ o+='<polygon fill="var(--ac)" fill-opacity=".28" stroke="var(--ac)" stroke-width="2" points="'+fa.map((v,i)=>pt(i,Math.max(.02,v/20)).join(",")).join(" ")+'"/>';
+ fa.forEach((v,i)=>{const [x,y]=pt(i,Math.max(.02,v/20));o+='<circle cx="'+x+'" cy="'+y+'" r="4" fill="var(--'+(i===lo?"ng":"ac")+')" data-tip="'+names[i]+': average '+r1(v)+' of 20"/>'});
+ return o+'</svg>'}
+function hist(a){
+ const bk=Array(10).fill(0);a.forEach(x=>bk[Math.min(9,Math.floor(x.s/10))]++);const mx=Math.max(1,...bk);
+ let o='<svg class="chart" viewBox="0 0 300 120" width="100%" style="max-width:460px;display:block">';
+ bk.forEach((c,i)=>{const h=82*c/mx,x=8+i*29;o+='<rect class="gr" data-tip="'+(i*10)+' to '+(i===9?100:i*10+9)+': '+c+' ideas" x="'+x+'" y="'+(94-h)+'" width="24" height="'+Math.max(c?2:0,h)+'" rx="3" fill="'+BC[bi(i*10+5)]+'" style="animation-delay:'+i*30+'ms"/>'+(c?'<text class="v" x="'+(x+12)+'" y="'+(90-h)+'" text-anchor="middle">'+c+'</text>':"")+'<text x="'+(x+12)+'" y="108" text-anchor="middle">'+i*10+'</text>'});
+ return o+'</svg>'}
+function hbars(list,max){const mx=Math.max(1,...list.map(x=>x.n));return list.slice(0,max||6).map(x=>'<div class="hb"><span class="l" title="'+esc(x.key)+'">'+esc(x.key)+'</span><span class="t" style="width:'+Math.max(5,x.n/mx*100)+'%;flex:none;max-width:62%" data-tip="'+esc(x.key)+': GO '+x.g+', WATCH '+x.w+', NO-GO '+x.x+', average score '+x.a+'"><i class="gx" style="background:var(--go);width:'+(x.g/x.n*100)+'%"></i><i class="gx" style="background:var(--wa);width:'+(x.w/x.n*100)+'%"></i><i class="gx" style="background:var(--ng);width:'+(x.x/x.n*100)+'%"></i></span><span class="n">'+x.n+'</span></div>').join("")||'<div class="note">Nothing yet.</div>'}
+function spark(v){if(v.length<2)return"";const mx=Math.max(1,...v),w=70,h=26;return '<svg width="'+w+'" height="'+h+'"><polyline fill="none" stroke="var(--ac)" stroke-width="2" points="'+v.map((x,i)=>(i*(w-4)/(v.length-1)+2)+","+(h-3-(h-8)*x/mx)).join(" ")+'"/></svg>'}
+function countUp(){document.querySelectorAll("[data-cu]").forEach(el=>{const to=+el.dataset.cu,suf=el.dataset.suf||"",dec=+(el.dataset.dec||0),t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/600);el.textContent=(to*(1-Math.pow(1-k,3))).toFixed(dec)+suf;if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
 function stats(){
- const s=D.stats;
- if(!s.total)return '<div class="note">'+esc(s.scope||"Your ideas")+': no ideas submitted yet.</div>';
- const card=(v,l)=>'<div class="card"><b>'+v+'</b><span>'+l+'</span></div>';
- let h='<div class="mu" style="margin-bottom:6px">Showing: <b>'+esc(s.scope||"Your ideas")+'</b></div>'
-  +bandsHtml(s)
-  +((s.reality||[]).length?'<div class="sec rc"><h3>Reality check</h3><ul class="ins">'+s.reality.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul></div>':"")
-  +'<div class="sec"><h3>Key insights</h3><ul class="ins">'+(s.insights||[]).map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul></div>';
- h+='<div class="cards">'+card(s.total,"Ideas screened")+card(s.go,"GO")+card(s.watch,"WATCH")+card(s.nogo,"NO-GO")+card(s.goRate+"%","GO rate")+card(s.avgScore+"%","Average score")+card(s.awaitingBH,"Waiting for business head")+card(s.resub.ideas,"Resubmitted ideas")+'</div>';
- h+='<div class="sec"><h3>Average score per filter (out of 20)</h3>'+["F1 Success and growth","F2 Net margin","F3 Price resilient","F4 Survives shifts","F5 Revenue target"].map((n,i)=>'<div class="hb"><span class="l" style="width:150px">'+n+'</span><span class="t"><i style="background:var(--'+(s.filterAvg[i]>=14?"go":s.filterAvg[i]>=10?"wa":"ng")+');width:'+s.filterAvg[i]/20*100+'%"></i></span><span class="n">'+s.filterAvg[i]+'</span></div>').join("")+'</div>';
- h+='<div class="sec"><h3>Resubmissions</h3><div class="mu">'+(s.resub.ideas?s.resub.ideas+" idea"+(s.resub.ideas===1?"":"s")+" resubmitted: "+s.resub.improved+" improved, "+s.resub.reachedGo+" now GO. Average change: "+(s.resub.avgGain>=0?"+":"")+s.resub.avgGain+" points.":"No idea has been resubmitted yet.")+'</div></div>';
- h+='<div class="sec"><h3>By month</h3>'+bars(s.byMonth)+'</div><div class="sec"><h3>By team</h3>'+bars(s.byTeam)+'</div><div class="sec"><h3>By category</h3>'+bars(s.byCategory)+'</div><div class="sec"><h3>By division</h3>'+bars(s.byDivision)+'</div>';
+ const st=D.stats,all=D.pts||[];
+ const teamsAll=[...new Set(all.map(x=>x.t).filter(Boolean))].sort();
+ const base=all.filter(x=>!S.team||x.t===S.team);
+ const cur=base.filter(x=>inPer(x.d));
+ const ser=monthSeries(base);
+ const n=nowM(),thisM=base.filter(x=>x.d.slice(0,7)===n).length,prevM=base.filter(x=>x.d.slice(0,7)===mAdd(n,-1)).length;
+ if(!st.total)return '<div class="note">'+esc(st.scope||"Your ideas")+': no ideas submitted yet. Pick Submit an idea from the menu.</div>';
+ const g=cur.filter(x=>x.v==="G").length,w=cur.filter(x=>x.v==="W").length,x_=cur.filter(x=>x.v==="N").length,bh=cur.filter(x=>x.bh).length;
+ const avgS=avgOf(cur.map(x=>x.s)),md=med(cur.map(x=>x.s));
+ const kp=(cls,lab,val,sub,extra,dec,suf)=>'<div class="kpi '+cls+'"><small>'+lab+'</small><b data-cu="'+val+'" data-dec="'+(dec||0)+'" data-suf="'+(suf||"")+'">'+val+(suf||"")+'</b><span>'+sub+'</span>'+(extra||"")+'</div>';
+ let h='<div class="seg2"><span class="mu">Showing: <b>'+esc(st.scope||"Your ideas")+'</b></span>'
+  +[["all","All time"],["m0","This month"],["l3","Last 3 months"]].map(([k,l])=>'<button class="pill'+(S.per===k?" on":"")+'" data-per="'+k+'">'+l+'</button>').join("")
+  +(teamsAll.length>1?'<select id="steam"><option value="">All teams</option>'+teamsAll.map(t=>'<option'+(t===S.team?" selected":"")+' value="'+esc(t)+'">'+esc(t)+'</option>').join("")+'</select>':"")+'</div>';
+ h+='<div class="kpis">'
+  +kp("","Ideas screened",cur.length,(thisM?thisM+" this month"+(prevM?(thisM>=prevM?", up from ":", down from ")+prevM+" in "+mLab(mAdd(n,-1)).slice(0,3):""):"none this month yet"),spark(ser.map(z=>z.l.length)))
+  +kp("go","Verdict - GO",g,cur.length?Math.round(g/cur.length*100)+"% of ideas":"")
+  +kp("wa","Verdict - WATCH",w,cur.length?Math.round(w/cur.length*100)+"% of ideas":"")
+  +kp("ng","Verdict - NO-GO",x_,cur.length?Math.round(x_/cur.length*100)+"% of ideas":"")
+  +kp("","Waiting for approval",bh,"Business head review pending")
+  +kp("","Average score",r1(avgS),"Median "+r1(md)+" out of 100",spark(ser.map(z=>avgOf(z.l.map(q=>q.s)))),1)+'</div>';
+ h+='<div class="grid2"><div class="sec you"><h3>Insights for you</h3><ul class="ins">'+(st.you||[]).map(t=>"<li>"+esc(t)+"</li>").join("")+'</ul></div>'
+  +((st.reality||[]).length?'<div class="sec rc"><h3>Reality check</h3><ul class="ins">'+st.reality.map(t=>"<li>"+esc(t)+"</li>").join("")+'</ul></div>':"")+'</div>';
+ h+='<div class="mu" style="margin:-4px 0 10px">The two boxes above use every idea you can see. The numbers and charts below follow the period and team you picked.</div>';
+ const bc=Array(6).fill(0);cur.forEach(x=>bc[bi(x.s)]++);
+ h+='<div class="sec"><h3>Score distribution</h3><div class="cap">Where the '+cur.length+' idea'+(cur.length===1?"":"s")+' fall. Click a band to see those ideas in Logs. These bands only describe the dashboard; they are not verdicts.</div>'
+  +'<div class="bnd">'+bc.map((c,i)=>c?'<button data-band="'+BK[i]+'" data-tip="'+BN[i]+': '+c+'" style="background:'+BC[i]+';flex:'+c+'">'+(c/cur.length>=.07?c:"")+'</button>':"").join("")+'</div>'
+  +'<div class="bcards">'+bc.map((c,i)=>'<button class="bcard" data-band="'+BK[i]+'"><i style="background:'+BC[i]+'"></i>'+BN[i]+'<b data-cu="'+c+'">'+c+'</b><span>'+(cur.length?Math.round(c/cur.length*100):0)+'% of ideas</span></button>').join("")+'</div>'
+  +'<div style="margin-top:8px">'+hist(cur)+'</div></div>';
+ h+='<div class="grid2"><div class="sec"><h3>Ideas screened per month</h3>'+barChart(ser)+'</div><div class="sec"><h3>Average score per month</h3>'+lineChart(ser)+'<div class="cap">Average score out of 100 for ideas screened that month.</div></div></div>';
+ const fa=[0,1,2,3,4].map(i=>r1(avgOf(cur.map(x=>x.f[i]||0))));const lo=fa.indexOf(Math.min(...fa));
+ const FN=["F1 Success and growth","F2 Net margin","F3 Price resilient","F4 Survives shifts","F5 Revenue target"];
+ h+='<div class="grid2"><div class="sec"><h3>Filter strength</h3>'+radar(fa)+'<div class="cap" style="text-align:center">Average per filter, out of 20. Weakest: <b style="color:var(--ng)">'+FN[lo]+'</b> ('+fa[lo]+').</div></div>'
+  +'<div class="sec"><h3>Average score per filter (out of 20)</h3>'+FN.map((nm,i)=>'<div class="hb"><span class="l" style="width:140px">'+nm+'</span><span class="t"><i class="gx" style="background:var(--'+(fa[i]>=14?"go":fa[i]>=10?"wa":"ng")+');width:'+fa[i]/20*100+'%"></i></span><span class="n">'+fa[i]+'</span></div>').join("")+'</div></div>';
+ const people=groupBy(cur,x=>x.b),teams=groupBy(cur,x=>x.t);
+ h+='<div class="grid2">'+(people.length>1?'<div class="sec"><h3>Top 5 people by ideas screened</h3>'+people.slice(0,5).map(p=>'<div class="hb"><span class="l" title="'+esc(p.key)+'">'+esc(p.key)+'</span><span class="t" style="width:'+Math.max(5,p.n/people[0].n*100)+'%;flex:none;max-width:60%" data-tip="'+esc(p.key)+': '+p.n+' ideas, average score '+p.a+'"><i class="gx" style="background:var(--ac);width:100%"></i></span><span class="n">'+p.n+" - avg "+p.a+'</span></div>').join("")+'</div>':"")
+  +(teams.length>1?'<div class="sec"><h3>Ideas screened by team</h3><div class="cap"><span class="dot" style="background:var(--go)"></span> GO <span class="dot" style="background:var(--wa)"></span> WATCH <span class="dot" style="background:var(--ng)"></span> NO-GO</div>'+hbars(teams,8)+'</div>':"")+'</div>';
+ if(teams.length>1){const grid=teams.slice(0,10).map(t=>{const c=Array(6).fill(0);t.l.forEach(x=>c[bi(x.s)]++);return {k:t.key,n:t.n,a:t.a,c}});const mx=Math.max(1,...grid.flatMap(r=>r.c));
+  h+='<div class="sec"><h3>Score bands by team</h3><table class="bt"><tr><th>Team</th>'+BN.map((b,i)=>'<th style="color:'+BC[i]+'">'+b+'</th>').join("")+'<th>Avg</th></tr>'+grid.map(r=>'<tr><td>'+esc(r.k)+' ('+r.n+')</td>'+r.c.map((c,i)=>'<td data-tip="'+esc(r.k)+' - '+BN[i]+': '+c+'" style="background:'+(c?BC[i]+Math.round((.18+.62*c/mx)*255).toString(16).padStart(2,"0"):"transparent")+'">'+(c||"-")+'</td>').join("")+'<td><b>'+r.a+'</b></td></tr>').join("")+'</table></div>'}
+ const sorted=[...cur].sort((a,b)=>b.s-a.s);
+ const li=a=>a.map(x=>'<li><span class="dot" style="background:'+BC[bi(x.s)]+'"></span><span class="nm" title="'+esc(x.p)+'">'+esc(x.p||"Untitled")+'<span class="mu"> - '+esc(x.b)+(x.t?", "+esc(x.t):"")+'</span></span><span class="sc">'+x.s+'</span></li>').join("");
+ if(sorted.length>=2)h+='<div class="grid2"><div class="sec"><h3>Top ideas</h3><ul class="lst">'+li(sorted.slice(0,3))+'</ul></div><div class="sec"><h3>Needs rescue</h3><ul class="lst">'+li(sorted.slice(-3).reverse())+'</ul></div></div>';
+ const rs=cur.filter(x=>x.rs>0&&x.f0!=null).map(x=>({...x,dl:x.s-x.f0})).sort((a,b)=>b.dl-a.dl);
+ if(rs.length)h+='<div class="sec"><h3>Resubmission impact</h3><div class="cap">'+rs.filter(x=>x.dl>0).length+' of '+rs.length+' resubmitted ideas gained points; average change '+(avgOf(rs.map(x=>x.dl))>=0?"+":"")+r1(avgOf(rs.map(x=>x.dl)))+'.</div><ul class="lst">'+rs.slice(0,5).map(x=>'<li><span class="nm">'+esc(x.p)+'</span><span class="mu">'+x.f0+' &rarr; '+x.s+'</span><span class="sc" style="color:var(--'+(x.dl>0?"go":x.dl<0?"ng":"mu")+')">'+(x.dl>0?"+":"")+x.dl+'</span></li>').join("")+'</ul></div>';
+ const cats=groupBy(cur,x=>x.c),divs=groupBy(cur,x=>x.dv);
+ h+='<div class="grid2"><div class="sec"><h3>By category</h3>'+hbars(cats,6)+'</div><div class="sec"><h3>By division</h3>'+hbars(divs,6)+'</div></div>';
  h+='<div class="sec"><h3>Hierarchy view</h3><div class="mu" style="margin-bottom:6px">Ideas by reporting line, for the people you may see. Each line shows the ideas under that person (their own and their team\'s), with GO, WATCH, NO-GO and the average score.</div>'
-  +((s.hierarchy||[]).length?'<ul class="tree">'+s.hierarchy.map(n=>tnode(n,0)).join("")+'</ul>':'<div class="note">No ideas to show yet.</div>')+'</div>';
- h+='<div class="mu">Green is GO, amber WATCH, red NO-GO. Average is the mean score out of 100.</div>';
+  +((st.hierarchy||[]).length?'<ul class="tree">'+st.hierarchy.map(n=>tnode(n,0)).join("")+'</ul>':'<div class="note">No ideas to show yet.</div>')+'</div>';
+ h+='<div class="mu">Counts use India time. Green is GO, amber WATCH, red NO-GO. Score is out of 100.</div>';
  return h;
 }
 const V={email:"",sent:false,busy:false,msg:""};
@@ -161,7 +265,7 @@ function render(){
  size();
 }
 document.addEventListener("input",e=>{if(e.target.id==="q"){F.q=e.target.value;render()}if(e.target.id==="em")V.email=e.target.value.trim()});
-document.addEventListener("change",e=>{const id=e.target.id;if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}});
+document.addEventListener("change",e=>{const id=e.target.id;if(id==="steam"){S.team=e.target.value;return render()}if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}});
 document.addEventListener("click",async e=>{
  const t=e.target.closest("button,tr.row");if(!t)return;
  if(t.id==="tm"){say("Show the menu.");return}
@@ -175,6 +279,9 @@ document.addEventListener("click",async e=>{
   if(!/^\d{6}$/.test(code.trim())){V.msg="The code has 6 digits.";return render()}
   V.msg="Verifying...";render();
   await say("My verification code for "+V.email+" is "+code.trim()+". Please verify me.");return}
+ if(t.dataset.per){S.per=t.dataset.per;return render()}
+ if(t.dataset.band){F.band=t.dataset.band;tab="logs";pill="ALL";return render()}
+ if(t.id==="xband"){F.band="";return render()}
  if(t.id==="tmgo"){const v=($("tm2")||{}).value||"";if(!v){$("tmmsg").textContent="Choose a team first.";return}$("tmmsg").textContent="Saving...";await say("Set my team: "+v+". Please save it and show the menu.");return}
  if(t.dataset.go==="submit"){say("Submit an idea: open the input form for me.");return}
  if(t.dataset.go==="logs"){say("Show my logs.");return}
