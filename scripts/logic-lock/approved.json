@@ -45,6 +45,7 @@
     "lib/techShiftRiskFill.js",
     "lib/ideaImport.js",
     "lib/skillIdeasApi.js",
+    "lib/skillInputForm.js",
     "lib/skillScreenings.js",
     "src/SkillIdeasLog.jsx"
   ],
