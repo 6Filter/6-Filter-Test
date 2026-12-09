@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Download, FileDown, Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
+import SkillIdeasLog from "./SkillIdeasLog.jsx";
 import TextSizeControl, { TEXT_SIZE_DEFAULT, readStoredTextSize } from "./TextSizeControl.jsx";
 import {
   exportPropositionsToExcel,
@@ -36,6 +37,7 @@ import { formatIdeaWipeLabel } from "../lib/lockedConstants.js";
 import { ideaWipeAt } from "../lib/dbExpiry.js";
 import { ideaSizeForResult } from "../lib/ideaScale.js";
 import { CATEGORY_GROUPS, rowCategoryGroup } from "../lib/categoryGroup.js";
+import { verdictWithLevelBasis } from "../lib/verdictLevelLabel.js";
 import { RESEARCH_DID_NOT_FINISH_COPY, SCREENING_VERDICT_LABEL } from "../lib/researchFailureCopy.js";
 import { SUBMITTER_DEPARTMENTS, teamIsLegacy } from "../lib/propositionFields.js";
 import { reviewDisplayState } from "../lib/managerReview.js";
@@ -567,18 +569,14 @@ export default function LogPage({
           <AlertTriangle size={14} /> Database unavailable
         </div>
       ) : null}
-      <p className="log-export-notice" role="status">
-        Kindly export your ideas to make sure you always have a copy — ideas will be wiped out
-        {ideasWipeLabel ? (
-          <>
-            {" "}
-            on <strong>{ideasWipeLabel}</strong>
-          </>
-        ) : (
-          " because of no storage"
-        )}
-        .
-      </p>
+      {ideasWipeLabel ? (
+        <p className="log-export-notice" role="status">
+          Kindly export your ideas to make sure you always have a copy — ideas will be wiped out on{" "}
+          <strong>{ideasWipeLabel}</strong>.
+        </p>
+      ) : null}
+
+      <SkillIdeasLog currentUser={currentUser} />
 
       <section className="log-card">
         <div className="log-card-head">
@@ -966,7 +964,9 @@ export default function LogPage({
                               <span
                                 className={`research-badge log-verdict used tone-${bandVerdict}`}
                                 data-testid="screening-verdict-label"
-                                title={SCREENING_VERDICT_LABEL}
+                                title={
+                                  verdictWithLevelBasis(bandVerdict, h) || SCREENING_VERDICT_LABEL
+                                }
                               >
                                 {bandVerdict}
                               </span>
@@ -1202,10 +1202,10 @@ export const LOG_PAGE_CSS = LOG_CHART_CSS + `
   padding:9px 12px;font-family:inherit;font-size:13px;color:var(--ink);cursor:pointer;
 }
 .log-pills{display:flex;flex-wrap:wrap;gap:6px;}
-.log-pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--card-border);background:transparent;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--ink-secondary-2);cursor:pointer;font-family:inherit;}
-.log-pill span{font-size:11px;color:var(--ink-muted);}
-.log-pill.is-active{background:var(--pill-active-bg);color:var(--pill-active-fg);border-color:var(--pill-active-bg);}
-.log-pill.is-active span{color:var(--pill-active-fg);opacity:.75;}
+.log-pill, .skill-pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--card-border);background:transparent;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--ink-secondary-2);cursor:pointer;font-family:inherit;}
+.log-pill span, .skill-pill span{font-size:11px;color:var(--ink-muted);}
+.log-pill.is-active, .skill-pill.is-active{background:var(--pill-active-bg);color:var(--pill-active-fg);border-color:var(--pill-active-bg);}
+.log-pill.is-active span, .skill-pill.is-active span{color:var(--pill-active-fg);opacity:.75;}
 .log-toolbar-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;}
 .log-sort{font-size:11px;color:var(--ink-muted);letter-spacing:.04em;}
 .log-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--ink-muted-2);}
