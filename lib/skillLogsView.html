@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6 Filters Test - logs and stats</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--card:#faf8f3;--bd:#d9d2c3;--tx:#222;--mu:#6b6558;--ac:#8a4b1f;--go:#1f7a3d;--wa:#b7791f;--ng:#b3261e;--in:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#1f1d1a;--card:#2a2723;--bd:#4a453d;--tx:#efeae0;--mu:#a79f90;--ac:#e0a070;--go:#5cc27f;--wa:#e0b050;--ng:#ff8a80;--in:#1f1d1a}}
+*{box-sizing:border-box}body{margin:0;padding:8px;background:transparent;color:var(--tx);font:13px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+h1{font-size:15px;margin:0}.sub{color:var(--mu);font-size:12px;margin:2px 0 8px}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
+.tabs button,.pill,.btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:5px 12px;font:inherit;cursor:pointer}
+.tabs button.on,.pill.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+input,select{background:var(--in);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:5px 8px;font:inherit;max-width:100%}
+input.q{flex:1;min-width:140px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;color:var(--mu);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--bd)}
+td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{cursor:pointer}tr.row:hover td{background:var(--card)}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;color:#fff}
+.GO{background:var(--go)}.WATCH{background:var(--wa)}.NO-GO{background:var(--ng)}
+.chip{display:inline-block;border:1px solid var(--bd);border-radius:999px;padding:0 7px;font-size:11px;color:var(--mu);margin:2px 3px 0 0}
+.chip.up{color:var(--wa);border-color:var(--wa)}.mu{color:var(--mu);font-size:11px}
+.seg{display:flex;gap:2px}.seg i{display:block;width:16px;height:5px;border-radius:3px}.g{background:var(--go)}.y{background:var(--wa)}.r{background:var(--ng)}
+.det td{background:var(--card)}.det .acts{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}.btn{font-size:12px;padding:3px 10px}.btn.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 10px}.card b{font-size:20px;display:block}.card span{color:var(--mu);font-size:11px}
+.sec{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:10px}.sec h3{margin:0 0 6px;font-size:13px}
+.hb{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:12px}.hb .l{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb .t{flex:1;display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bd)}.hb .n{width:78px;text-align:right;color:var(--mu)}
+.note{color:var(--mu);font-size:12px;padding:10px 0}
+.menu3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
+.mc{text-align:left;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;padding:14px;font:inherit;cursor:pointer}.mc:hover{border-color:var(--ac)}.mc b{display:block;font-size:15px;margin-bottom:4px}.mc span{color:var(--mu);font-size:12px}
+.ins{margin:0;padding-left:18px}.ins li{margin:4px 0}
+.tree,.tree ul{list-style:none;margin:0;padding-left:16px}.tree{padding-left:0}.tree summary{cursor:pointer;padding:4px 0}.tree .nm{font-weight:600}.tree .you{color:var(--ac);font-weight:700}
+.tree .mb{display:inline-flex;width:70px;height:8px;border-radius:4px;overflow:hidden;background:var(--bd);vertical-align:middle;margin:0 6px}.tree .mb i{display:block;height:100%}
+.tree li.leaf{padding:4px 0}
+.bd{display:flex;height:26px;border-radius:7px;overflow:hidden;background:var(--bd);margin:6px 0 8px}.bd i{display:flex;align-items:center;justify-content:center;color:#fff;font:600 11px system-ui;font-style:normal;min-width:0}
+.bl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}.bl div{border:1px solid var(--bd);border-radius:8px;padding:6px 8px;font-size:12px}.bl b{display:block;font-size:18px}.bl span{color:var(--mu);font-size:11px}
+.bl .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+#bn .bnr{border:1px solid var(--ac);background:var(--card);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:12px}#bn textarea{width:100%;min-height:60px;margin-top:6px;font:12px ui-monospace,Consolas,monospace;background:var(--in);color:var(--tx);border:1px solid var(--bd);border-radius:8px}
+.rc{border-color:var(--ng)}.rc h3{color:var(--ng)}
+.bt{width:100%;border-collapse:collapse;font-size:12px}.bt th,.bt td{padding:4px 6px;text-align:center;border-bottom:1px solid var(--bd)}.bt th:first-child,.bt td:first-child{text-align:left}
+
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-bottom:10px}.grid2 .sec{margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-bottom:10px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;position:relative;overflow:hidden}
+.kpi small{display:block;font:600 10px ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.kpi b{display:block;font-size:28px;line-height:1.15;margin:2px 0}.kpi span{color:var(--mu);font-size:11px}
+.kpi.go b{color:var(--go)}.kpi.wa b{color:var(--wa)}.kpi.ng b{color:var(--ng)}
+.kpi svg{position:absolute;right:6px;bottom:6px;opacity:.7}
+.seg2{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.seg2 .mu{margin-right:4px}
+.cap{font-size:11px;color:var(--mu);margin:-2px 0 6px}
+.chart text{fill:var(--mu);font:10px system-ui}.chart .v{fill:var(--tx);font-weight:700}
+.chart .grid{stroke:var(--bd);stroke-dasharray:2 3}
+.gr{transform-origin:50% 100%;transform-box:fill-box;animation:gr .7s ease-out both}@keyframes gr{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.gx{animation:gx .7s ease-out both}@keyframes gx{from{width:0}}
+.bnd{display:flex;height:30px;border-radius:8px;overflow:hidden;margin:4px 0 8px;background:var(--bd)}
+.bnd button{border:0;color:#fff;font:700 12px system-ui;cursor:pointer;padding:0;min-width:0;transition:flex .5s}.bnd button:hover{filter:brightness(1.12)}
+.bcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px}
+.bcard{border:1px solid var(--bd);border-radius:10px;padding:6px 8px;background:var(--bg);text-align:left;cursor:pointer;font:inherit;color:var(--tx)}.bcard:hover{border-color:var(--ac)}
+.bcard i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.bcard b{display:block;font-size:20px}.bcard span{color:var(--mu);font-size:11px}
+.lst{list-style:none;margin:0;padding:0}.lst li{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--bd)}.lst li:last-child{border:0}
+.lst .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lst .sc{font-weight:700}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%}
+#tip{position:fixed;pointer-events:none;background:var(--tx);color:var(--bg);padding:4px 8px;border-radius:6px;font-size:11px;display:none;z-index:9;max-width:220px}
+.rc li,.you li{margin:5px 0}.you{border-color:var(--ac)}.you h3{color:var(--ac)}
+.xchip{border:1px solid var(--ac);color:var(--ac);background:none;border-radius:999px;padding:1px 8px;font:inherit;font-size:11px;cursor:pointer;margin-left:6px}
+@media(max-width:620px){.hide-s{display:none}}
+/*FORM_CSS*/
+</style></head><body>
+<div class="top"><div><h1>6 Filters Test: <span id="ttl">Logs</span></h1><div class="sub" id="who">Loading...</div></div>
+<div class="tabs" id="tabs"><button id="tm">Menu</button> <button id="tl" class="on">Logs</button> <button id="ts">Stats</button></div></div>
+<div id="tip"></div>
+<div id="bn"></div>
+<div id="app"><div class="note">Loading your ideas...</div></div>
+<script>
+/*FORM_JS*/
+let D=null,tab="logs",pill="ALL",open=null;const F={q:"",team:"",year:"",month:"",by:"",cat:"",scope:"all",band:""};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pc=r=>r.m?Math.round(r.t/r.m*100):0;
+const mon=d=>{if(!d)return"";const t=new Date(d).getTime();return isNaN(t)?String(d).slice(0,7):new Date(t+19800000).toISOString().slice(0,7)};
+const tone=s=>s>=14?"g":s>=10?"y":"r";
+const rsText=r=>r.rs>0?(r.rs+" resubmission"+(r.rs===1?"":"s")):"No resubmission";
+const chText=r=>r.rs>0?((r.sc>0?"Score up "+r.sc:r.sc<0?"Score down "+Math.abs(r.sc):"Score unchanged")+" after "+r.rs+" resubmission"+(r.rs===1?"":"s")):"";
+const bhText=r=>{const e=r.esc;if(e){const d=String(e.da||"").slice(0,10);return e.s==="pending"?"Escalated to "+e.to.join(", ")+": waiting":(e.s==="approved"?"Approved by ":"Rejected by ")+e.by+(d?" on "+d:"")}
+ return r.bh==="awaiting_business_head"?"Waiting for business head":r.bh&&r.bh!=="skill"?"Decided by business head":"Not needed"};
+let ESC=null,VIEW=null;
+function escPanel(r){
+ if(!ESC||ESC.id!==r.id)return"";
+ let h='<div class="sec" style="margin-top:8px"><h3>Escalate to the Business Head</h3>';
+ if(ESC.busy)return h+'<div class="mu">'+esc(ESC.msg||"Working...")+'</div></div>';
+ if(ESC.done)return h+'<div>'+esc(ESC.done)+'</div><div class="acts"><button class="btn" id="escx">Close</button></div></div>';
+ if(ESC.err)return h+'<div style="color:var(--ng)">'+esc(ESC.err)+'</div><div class="acts"><button class="btn" id="escx">Close</button></div></div>';
+ h+='<div>Notify '+ESC.heads.map(x=>'<b>'+esc(x.name||x.email)+'</b> ('+esc(x.email)+')').join(" and ")+' on Slack with the proposition, score and verdict? They get Approve and Reject buttons, and the answer shows here in the Logs.</div>'
+  +(ESC.sent?'<div class="mu" style="margin-top:4px">A request was already sent to '+esc(ESC.sent.to.join(", "))+' and nobody has decided yet. Sending again messages them again.</div>':"")
+  +'<div class="bar" style="margin-top:8px"><select id="esf">'+["ALL","F1","F2","F3","F4","F5"].map(f=>'<option'+(ESC.filter===f?" selected":"")+'>'+f+'</option>').join("")+'</select></div>'
+  +'<textarea id="esr" placeholder="Which filter and what evidence do you dispute? (at least 10 characters)" style="width:100%;min-height:64px;border:1px solid var(--bd);border-radius:8px;padding:6px;background:var(--in);color:var(--tx);font:inherit">'+esc(ESC.reason||"")+'</textarea>'
+  +'<div class="mu" style="color:var(--ng)">'+esc(ESC.msg||"")+'</div><div class="acts"><button class="btn p" id="esgo">Notify on Slack</button><button class="btn" id="escx">Cancel</button></div></div>';
+ return h}
+function reportPanel(r){
+ if(!VIEW||VIEW.id!==r.id)return"";
+ if(VIEW.busy)return '<div class="sec" style="margin-top:8px"><div class="mu">Loading the saved report...</div></div>';
+ if(VIEW.err)return '<div class="sec" style="margin-top:8px;color:var(--ng)">'+esc(VIEW.err)+' <button class="btn" id="vclose">Close</button></div>';
+ return '<div class="sec" style="margin-top:8px"><h3>Saved report, version '+esc(VIEW.v)+' <button class="btn" id="vclose" style="float:right">Close</button></h3><pre style="white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,Consolas,monospace;margin:0;max-height:420px;overflow:auto">'+esc(VIEW.md||"No report text was saved.")+'</pre></div>'}
+function uniq(k){return [...new Set(D.ideas.map(r=>k(r)).filter(Boolean))].sort()}
+function base(){const q=F.q.toLowerCase();return D.ideas.filter(r=>(F.scope==="all"||(F.scope==="mine"&&r.mine))&&(!F.team||r.team===F.team)&&(!F.by||r.by===F.by)&&(!F.year||mon(r.at).slice(0,4)===F.year)&&(!F.month||mon(r.at)===F.month)&&(!F.cat||r.cat===F.cat)&&(!F.band||BK[bi(pc(r))]===F.band)&&(!q||[r.p,r.by,r.team,r.div,r.cat,r.v].join(" ").toLowerCase().includes(q)))}
+function opts(list,cur,all){return '<option value="">'+all+'</option>'+list.map(x=>'<option'+(x===cur?" selected":"")+' value="'+esc(x)+'">'+esc(x)+'</option>').join("")}
+function logs(){
+ const b=base();const c={ALL:b.length,GO:0,WATCH:0,"NO-GO":0,BH:0,RS:0};
+ b.forEach(r=>{c[r.v]=(c[r.v]||0)+1;if(r.bh==="awaiting_business_head")c.BH++;if(r.rs>0)c.RS++});
+ const shown=b.filter(r=>pill==="ALL"||(pill==="BH"?r.bh==="awaiting_business_head":pill==="RS"?r.rs>0:r.v===pill));
+ const P=[["ALL","Ideas submitted"],["GO","GO"],["NO-GO","NO-GO"],["WATCH","WATCH"],["BH","Waiting for business head"],["RS","Resubmitted"]];
+ let h=(F.band?'<div class="bar"><span class="chip">Band: '+BN[BK.indexOf(F.band)]+'</span><button class="xchip" id="xband">Clear band</button></div>':"")+'<div class="bar"><input class="q" id="q" placeholder="Search name, team or idea" value="'+esc(F.q)+'">'
+  +'<select id="scope"><option value="all">All I can see</option><option value="mine"'+(F.scope==="mine"?" selected":"")+'>Mine</option></select>'
+  +'<select id="team">'+opts(uniq(r=>r.team),F.team,"All teams")+'</select>'
+  +'<select id="year">'+opts(uniq(r=>mon(r.at).slice(0,4)).reverse(),F.year,"All years")+'</select>'
+  +'<select id="month">'+opts(uniq(r=>mon(r.at)).filter(m=>!F.year||m.slice(0,4)===F.year).reverse(),F.month,"All months")+'</select>'
+  +'<select id="by">'+opts(uniq(r=>r.by),F.by,"All submitters")+'</select>'
+  +'<select id="cat">'+opts(uniq(r=>r.cat),F.cat,"All categories")+'</select></div>'
+  +'<div class="bar">'+P.map(([k,l])=>'<button class="pill'+(pill===k?" on":"")+'" data-p="'+k+'">'+l+" "+(c[k]||0)+"</button>").join("")+'</div>';
+ if(D.truncated)h+='<div class="note">Showing the latest '+D.shown+' of '+D.matching+' ideas. Ask Claude to narrow it by team, month or verdict.</div>';
+ if(!shown.length)return h+'<div class="note">No ideas match.</div>';
+ h+='<table><thead><tr><th>Status</th><th>Proposition</th><th class="hide-s">Team</th><th class="hide-s">Created by</th><th>Filters</th><th class="hide-s">Submitted</th></tr></thead><tbody>';
+ shown.forEach(r=>{
+  h+='<tr class="row" data-id="'+esc(r.id)+'"><td><span class="tag '+r.v+'">'+r.v+'</span><div class="mu">Score '+pc(r)+'%</div><span class="chip">'+rsText(r)+'</span>'+(r.rs>0?'<span class="chip up">'+esc(chText(r))+'</span>':'')+'</td>'
+   +'<td><b>'+esc(r.p||"Untitled idea")+'</b><div class="mu">'+esc(r.cat)+(r.div?" - "+esc(r.div):"")+'</div></td>'
+   +'<td class="hide-s">'+esc(r.team)+'</td><td class="hide-s">'+esc(r.by)+'<div class="mu">'+bhText(r)+'</div></td>'
+   +'<td><div class="seg" title="'+r.fs.map((s,i)=>"F"+(i+1)+": "+s+"/20").join("  ")+'">'+r.fs.map(s=>'<i class="'+tone(s)+'"></i>').join("")+'</div><div class="mu">'+r.t+" / "+r.m+'</div></td>'
+   +'<td class="hide-s mu">'+esc(String(r.at||"").slice(0,10))+'</td></tr>';
+  if(open===r.id){
+   const u=D.origin+"/api/skill-ideas?id="+encodeURIComponent(r.id)+"&download=";
+   h+='<tr class="det"><td colspan="6"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
+    +(r.fs.length?'<div class="mu">'+r.fs.map((s,i)=>"F"+(i+1)+" "+s+"/20").join("  |  ")+'</div>':'')
+    +(r.esc?'<div class="sec" style="margin-top:8px"><b>'+esc(bhText(r))+'</b><div class="mu">Filter: '+esc(r.esc.f||"ALL")+' - '+esc(r.esc.rs||"")+'</div>'+(r.esc.c?'<div style="margin-top:4px">Business Head comment: '+esc(r.esc.c)+'</div>':"")+'</div>':"")
+    +(r.trail.length>1?'<div style="margin-top:4px"><b>'+esc(chText(r))+'</b><div class="mu">'+esc(r.trail.join("  ->  "))+'</div></div>':'')
+    +'<div class="acts"><button class="btn p" data-a="view" data-id="'+esc(r.id)+'">View report</button>'
+    +(r.mine&&r.sv&&r.sv!=="GO"&&!(r.esc&&r.esc.s!=="pending")?'<button class="btn" data-a="esc" data-id="'+esc(r.id)+'">'+(r.esc?"Send to Business Head again":"Escalate to Business Head")+'</button>':"")
+    +(r.mine?'<button class="btn" data-a="resub" data-id="'+esc(r.id)+'">Resubmit</button>':'')
+    +'<button class="btn" data-a="link" data-u="'+esc(u+"output")+'">Output PDF</button>'
+    +'<button class="btn" data-a="link" data-u="'+esc(u+"inputs")+'">Inputs PDF</button>'
+    +'<button class="btn" data-a="link" data-u="'+esc(u+"inputs-xlsx")+'">Inputs Excel</button></div>'
+    +escPanel(r)+reportPanel(r)+'<div class="mu" style="margin-top:4px">PDF and Excel open in your browser. If asked, sign in to the platform once.</div></td></tr>';
+  }
+ });
+ return h+"</tbody></table>";
+}
+function bars(list,label){
+ if(!list.length)return '<div class="note">Nothing yet.</div>';
+ const mx=Math.max(...list.map(x=>x.n));
+ return list.map(x=>'<div class="hb"><span class="l" title="'+esc(x.key)+'">'+esc(x.key)+'</span><span class="t" style="width:'+Math.max(6,x.n/mx*100)+'%;flex:none;max-width:60%"><i style="background:var(--go);width:'+(x.n?x.go/x.n*100:0)+'%"></i><i style="background:var(--wa);width:'+(x.n?x.watch/x.n*100:0)+'%"></i><i style="background:var(--ng);width:'+(x.n?x.nogo/x.n*100:0)+'%"></i></span><span class="n">'+x.n+" - avg "+x.avg+'%</span></div>').join("");
+}
+function tnode(n,depth){
+ const line='<span class="nm'+(n.you?' you':'')+'">'+esc(n.name)+(n.you?" (you)":"")+'</span> <span class="mu">'+esc([n.role,n.team].filter(Boolean).join(" - "))+'</span> '
+  +'<span class="mb" title="GO '+n.go+', WATCH '+n.watch+', NO-GO '+n.nogo+'"><i style="background:var(--go);width:'+(n.n?n.go/n.n*100:0)+'%"></i><i style="background:var(--wa);width:'+(n.n?n.watch/n.n*100:0)+'%"></i><i style="background:var(--ng);width:'+(n.n?n.nogo/n.n*100:0)+'%"></i></span>'
+  +'<span class="mu">'+n.n+" idea"+(n.n===1?"":"s")+(n.kids.length?" ("+n.own+" own)":"")+" - GO "+n.go+" - WATCH "+n.watch+" - NO-GO "+n.nogo+" - avg "+n.avg+"%</span>";
+ if(!n.kids.length)return '<li class="leaf">'+line+'</li>';
+ return '<li><details'+(depth<2?" open":"")+'><summary>'+line+'</summary><ul>'+n.kids.map(k=>tnode(k,depth+1)).join("")+'</ul></details></li>';
+}
+const BC=["#1a7f4b","#4f9d3a","#c9a227","#d9822b","#c4452d","#7a1f1f"];
+const BN=["Excellent","Good","Average","Bad","Very bad","Pathetic"],BK=["excellent","good","average","bad","verybad","pathetic"];
+const bi=x=>x>80?0:x>=60?1:x>=50?2:x>=30?3:x>=20?4:5; /* labels for this dashboard only, never a verdict */
+const S={per:"all",team:"",year:"",month:"",v:""};
+const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const r1=x=>Math.round(x*10)/10;
+const med=a=>{if(!a.length)return 0;const q=[...a].sort((x,y)=>x-y),m=q.length>>1;return q.length%2?q[m]:(q[m-1]+q[m])/2};
+const nowM=()=>new Date(Date.now()+19800000).toISOString().slice(0,7);
+const mAdd=(m,k)=>{const [y,mm]=m.split("-").map(Number);const d=new Date(Date.UTC(y,mm-1+k,1));return d.toISOString().slice(0,7)};
+const mLab=m=>{const [y,mm]=m.split("-").map(Number);return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][mm-1]+" "+y};
+function inPer(d){const n=nowM(),m=d.slice(0,7);if(S.year&&m.slice(0,4)!==S.year)return false;if(S.month&&m!==S.month)return false;return S.per==="all"||(S.per==="m0"&&m===n)||(S.per==="l3"&&m>=mAdd(n,-2)&&m<=n)}
+function tip(e){const t=$("tip"),el=e.target.closest("[data-tip]");if(!el){t.style.display="none";return}t.textContent=el.dataset.tip;t.style.display="block";t.style.left=Math.min(e.clientX+12,window.innerWidth-230)+"px";t.style.top=(e.clientY+14)+"px"}
+document.addEventListener("mousemove",tip);document.addEventListener("mouseleave",()=>{$("tip").style.display="none"});
+function groupBy(a,k){const m=new Map();a.forEach(x=>{const key=k(x)||"Not set";if(!m.has(key))m.set(key,[]);m.get(key).push(x)});return [...m.entries()].map(([key,l])=>({key,l,n:l.length,g:l.filter(x=>x.v==="G").length,w:l.filter(x=>x.v==="W").length,x:l.filter(x=>x.v==="N").length,a:r1(avgOf(l.map(x=>x.s)))})).sort((p,q)=>q.n-p.n)}
+function monthSeries(all){const ms=all.map(x=>x.d.slice(0,7)).filter(Boolean).sort();const n=nowM();let first=ms[0]||n;if(first<mAdd(n,-11))first=mAdd(n,-11);const out=[];for(let m=first;m<=n;m=mAdd(m,1))out.push({m,l:all.filter(x=>x.d.slice(0,7)===m)});return out}
+function barChart(ser){
+ const W=520,H=190,pl=30,pb=26,pt=26,n=ser.length,bw=Math.min(54,(W-pl-10)/n*0.62),gap=(W-pl-10)/n;
+ const mx=Math.max(1,...ser.map(x=>x.l.length));const y=v=>pt+(H-pt-pb)*(1-v/mx);
+ const avg3=ser.map((x,i)=>{const w=ser.slice(Math.max(0,i-2),i+1);return avgOf(w.map(z=>z.l.length))});
+ let o='<svg class="chart" viewBox="0 0 '+W+' '+H+'" width="100%"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--card)"/><rect width="2.5" height="6" fill="var(--ac)"/></pattern></defs>';
+ [0,.5,1].forEach(f=>{const yy=y(mx*f);o+='<line class="grid" x1="'+pl+'" x2="'+(W-6)+'" y1="'+yy+'" y2="'+yy+'"/><text x="'+(pl-4)+'" y="'+(yy+3)+'" text-anchor="end">'+Math.round(mx*f)+'</text>'});
+ ser.forEach((x,i)=>{const cx=pl+gap*i+gap/2,h=(H-pt-pb)*(x.l.length/mx),cur=x.m===nowM();
+  o+='<rect class="gr" data-tip="'+mLab(x.m)+': '+x.l.length+' ideas'+(x.l.length?', average score '+r1(avgOf(x.l.map(z=>z.s))):"")+'" x="'+(cx-bw/2)+'" y="'+(H-pb-h)+'" width="'+bw+'" height="'+Math.max(h,x.l.length?2:0)+'" rx="3" fill="'+(cur?"url(#hatch)":"var(--ac)")+'" stroke="var(--ac)" stroke-width="'+(cur?1:0)+'" style="animation-delay:'+i*40+'ms"/>'
+   +'<text class="v" x="'+cx+'" y="'+(H-pb-h-4)+'" text-anchor="middle">'+x.l.length+'</text><text x="'+cx+'" y="'+(H-8)+'" text-anchor="middle">'+mLab(x.m).slice(0,3)+" "+x.m.slice(2,4)+'</text>';
+  if(i===n-1&&n>1){const p=ser[i-1].l.length,d=x.l.length-p;o+='<text x="'+cx+'" y="'+(H-pb-h-15)+'" text-anchor="middle" style="fill:var(--'+(d>=0?"go":"ng")+')">'+(d>=0?"+":"")+d+(p?" ("+(d>=0?"+":"")+Math.round(d/p*100)+"%)":"")+'</text>'}});
+ if(n>1)o+='<polyline fill="none" stroke="var(--tx)" stroke-width="1.5" stroke-dasharray="4 3" points="'+avg3.map((v,i)=>(pl+gap*i+gap/2)+","+y(v)).join(" ")+'"/>';
+ return o+'</svg><div class="cap">Bars are ideas screened per month. The dashed line is the three-month average. The hatched bar is the month in progress.</div>'}
+function lineChart(ser){
+ const W=520,H=170,pl=30,pb=24,pt=12,n=ser.length,gap=(W-pl-14)/Math.max(1,n-1);
+ const pts=ser.map((x,i)=>({m:x.m,v:x.l.length?avgOf(x.l.map(z=>z.s)):null,i})).filter(p=>p.v!=null);
+ const y=v=>pt+(H-pt-pb)*(1-v/100);const px=i=>pl+(n===1?(W-pl)/2:gap*i);
+ let o='<svg class="chart" viewBox="0 0 '+W+' '+H+'" width="100%">';
+ [0,25,50,75,100].forEach(v=>{o+='<line class="grid" x1="'+pl+'" x2="'+(W-6)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(pl-4)+'" y="'+(y(v)+3)+'" text-anchor="end">'+v+'</text>'});
+ if(pts.length>1)o+='<polyline fill="none" stroke="var(--ac)" stroke-width="2.2" points="'+pts.map(p=>px(p.i)+","+y(p.v)).join(" ")+'"/>';
+ pts.forEach(p=>{o+='<circle cx="'+px(p.i)+'" cy="'+y(p.v)+'" r="4.5" fill="var(--ac)" data-tip="'+mLab(p.m)+': average score '+r1(p.v)+'"/><text class="v" x="'+px(p.i)+'" y="'+(y(p.v)-8)+'" text-anchor="middle">'+r1(p.v)+'</text>'});
+ ser.forEach((x,i)=>{o+='<text x="'+px(i)+'" y="'+(H-6)+'" text-anchor="middle">'+mLab(x.m).slice(0,3)+" "+x.m.slice(2,4)+'</text>'});
+ return o+'</svg>'}
+function radar(fa){
+ const cx=120,cy=108,R=78,N=5,ang=i=>-Math.PI/2+i*2*Math.PI/N,pt=(i,f)=>[cx+Math.cos(ang(i))*R*f,cy+Math.sin(ang(i))*R*f];
+ const names=["F1 Success","F2 Margin","F3 Price","F4 Shifts","F5 Revenue"];const lo=fa.indexOf(Math.min(...fa));
+ let o='<svg class="chart" viewBox="0 0 240 216" width="100%" style="max-width:300px;display:block;margin:auto">';
+ [.25,.5,.75,1].forEach(f=>{o+='<polygon fill="none" class="grid" stroke="var(--bd)" points="'+[0,1,2,3,4].map(i=>pt(i,f).join(",")).join(" ")+'"/>'});
+ for(let i=0;i<N;i++){const [x,y]=pt(i,1.18);o+='<line class="grid" x1="'+cx+'" y1="'+cy+'" x2="'+pt(i,1)[0]+'" y2="'+pt(i,1)[1]+'"/><text x="'+x+'" y="'+y+'" text-anchor="middle" style="fill:var(--'+(i===lo?"ng":"mu")+');font-weight:'+(i===lo?700:400)+'">'+names[i]+'</text>'}
+ o+='<polygon fill="var(--ac)" fill-opacity=".28" stroke="var(--ac)" stroke-width="2" points="'+fa.map((v,i)=>pt(i,Math.max(.02,v/20)).join(",")).join(" ")+'"/>';
+ fa.forEach((v,i)=>{const [x,y]=pt(i,Math.max(.02,v/20));o+='<circle cx="'+x+'" cy="'+y+'" r="4" fill="var(--'+(i===lo?"ng":"ac")+')" data-tip="'+names[i]+': average '+r1(v)+' of 20"/>'});
+ return o+'</svg>'}
+function hist(a){
+ const bk=Array(10).fill(0);a.forEach(x=>bk[Math.min(9,Math.floor(x.s/10))]++);const mx=Math.max(1,...bk);
+ let o='<svg class="chart" viewBox="0 0 300 120" width="100%" style="max-width:460px;display:block">';
+ bk.forEach((c,i)=>{const h=82*c/mx,x=8+i*29;o+='<rect class="gr" data-tip="'+(i*10)+' to '+(i===9?100:i*10+9)+': '+c+' ideas" x="'+x+'" y="'+(94-h)+'" width="24" height="'+Math.max(c?2:0,h)+'" rx="3" fill="'+BC[bi(i*10+5)]+'" style="animation-delay:'+i*30+'ms"/>'+(c?'<text class="v" x="'+(x+12)+'" y="'+(90-h)+'" text-anchor="middle">'+c+'</text>':"")+'<text x="'+(x+12)+'" y="108" text-anchor="middle">'+i*10+'</text>'});
+ return o+'</svg>'}
+function hbars(list,max){const mx=Math.max(1,...list.map(x=>x.n));return list.slice(0,max||6).map(x=>'<div class="hb"><span class="l" title="'+esc(x.key)+'">'+esc(x.key)+'</span><span class="t" style="width:'+Math.max(5,x.n/mx*100)+'%;flex:none;max-width:62%" data-tip="'+esc(x.key)+': GO '+x.g+', WATCH '+x.w+', NO-GO '+x.x+', average score '+x.a+'"><i class="gx" style="background:var(--go);width:'+(x.g/x.n*100)+'%"></i><i class="gx" style="background:var(--wa);width:'+(x.w/x.n*100)+'%"></i><i class="gx" style="background:var(--ng);width:'+(x.x/x.n*100)+'%"></i></span><span class="n">'+x.n+'</span></div>').join("")||'<div class="note">Nothing yet.</div>'}
+function spark(v){if(v.length<2)return"";const mx=Math.max(1,...v),w=70,h=26;return '<svg width="'+w+'" height="'+h+'"><polyline fill="none" stroke="var(--ac)" stroke-width="2" points="'+v.map((x,i)=>(i*(w-4)/(v.length-1)+2)+","+(h-3-(h-8)*x/mx)).join(" ")+'"/></svg>'}
+function countUp(){document.querySelectorAll("[data-cu]").forEach(el=>{const to=+el.dataset.cu,suf=el.dataset.suf||"",dec=+(el.dataset.dec||0),t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/600);el.textContent=(to*(1-Math.pow(1-k,3))).toFixed(dec)+suf;if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
+function stats(){
+ const st=D.stats,all=D.pts||[];
+ const teamsAll=[...new Set(all.map(x=>x.t).filter(Boolean))].sort();
+ const base=all.filter(x=>!S.team||x.t===S.team);
+ const cur=base.filter(x=>inPer(x.d)&&(!S.v||x.v===S.v));
+ const yrs=[...new Set(all.map(x=>x.d.slice(0,4)).filter(Boolean))].sort().reverse();
+ const mos=[...new Set(all.map(x=>x.d.slice(0,7)).filter(Boolean))].sort().reverse().filter(m=>!S.year||m.slice(0,4)===S.year);
+ const ser=monthSeries(base);
+ const n=nowM(),thisM=base.filter(x=>x.d.slice(0,7)===n).length,prevM=base.filter(x=>x.d.slice(0,7)===mAdd(n,-1)).length;
+ if(!st.total)return '<div class="note">'+esc(st.scope||"Your ideas")+': no ideas submitted yet. Pick Submit an idea from the menu.</div>';
+ const g=cur.filter(x=>x.v==="G").length,w=cur.filter(x=>x.v==="W").length,x_=cur.filter(x=>x.v==="N").length,bh=cur.filter(x=>x.bh).length;
+ const avgS=avgOf(cur.map(x=>x.s)),md=med(cur.map(x=>x.s));
+ const kp=(cls,lab,val,sub,extra,dec,suf)=>'<div class="kpi '+cls+'"><small>'+lab+'</small><b data-cu="'+val+'" data-dec="'+(dec||0)+'" data-suf="'+(suf||"")+'">'+val+(suf||"")+'</b><span>'+sub+'</span>'+(extra||"")+'</div>';
+ let h='<div class="seg2"><span class="mu">Showing: <b>'+esc(st.scope||"Your ideas")+'</b></span>'
+  +[["all","All time"],["m0","This month"],["l3","Last 3 months"]].map(([k,l])=>'<button class="pill'+(S.per===k&&!S.year&&!S.month?" on":"")+'" data-per="'+k+'">'+l+'</button>').join("")+'</div>'
+  +'<div class="seg2"><select id="syear"><option value="">All years</option>'+yrs.map(y=>'<option'+(y===S.year?" selected":"")+' value="'+y+'">'+y+'</option>').join("")+'</select>'
+  +'<select id="smonth"><option value="">All months</option>'+mos.map(m=>'<option'+(m===S.month?" selected":"")+' value="'+m+'">'+mLab(m)+'</option>').join("")+'</select>'
+  +(teamsAll.length>1?'<select id="steam"><option value="">All teams</option>'+teamsAll.map(t=>'<option'+(t===S.team?" selected":"")+' value="'+esc(t)+'">'+esc(t)+'</option>').join("")+'</select>':"")
+  +[["","All verdicts"],["G","GO"],["W","WATCH"],["N","NO-GO"]].map(([k,l])=>'<button class="pill'+(S.v===k?" on":"")+'" data-sv="'+k+'">'+l+'</button>').join("")+'</div>';
+ h+='<div class="kpis">'
+  +kp("","Ideas screened",cur.length,(thisM?thisM+" this month"+(prevM?(thisM>=prevM?", up from ":", down from ")+prevM+" in "+mLab(mAdd(n,-1)).slice(0,3):""):"none this month yet"),spark(ser.map(z=>z.l.length)))
+  +kp("go","Verdict - GO",g,cur.length?Math.round(g/cur.length*100)+"% of ideas":"")
+  +kp("wa","Verdict - WATCH",w,cur.length?Math.round(w/cur.length*100)+"% of ideas":"")
+  +kp("ng","Verdict - NO-GO",x_,cur.length?Math.round(x_/cur.length*100)+"% of ideas":"")
+  +kp("","Waiting for approval",bh,"Business head review pending")
+  +kp("","Average score",r1(avgS),"Median "+r1(md)+" out of 100",spark(ser.map(z=>avgOf(z.l.map(q=>q.s)))),1)+'</div>';
+ h+='<div class="grid2"><div class="sec you"><h3>Insights for you</h3><ul class="ins">'+(st.you||[]).map(t=>"<li>"+esc(t)+"</li>").join("")+'</ul></div>'
+  +((st.reality||[]).length?'<div class="sec rc"><h3>Reality check</h3><ul class="ins">'+st.reality.map(t=>"<li>"+esc(t)+"</li>").join("")+'</ul></div>':"")+'</div>';
+ h+='<div class="mu" style="margin:-4px 0 10px">The two boxes above use every idea you can see. The numbers and charts below follow the period and team you picked.</div>';
+ const bc=Array(6).fill(0);cur.forEach(x=>bc[bi(x.s)]++);
+ h+='<div class="sec"><h3>Score distribution</h3><div class="cap">Where the '+cur.length+' idea'+(cur.length===1?"":"s")+' fall. Click a band to see those ideas in Logs. These bands only describe the dashboard; they are not verdicts.</div>'
+  +'<div class="bnd">'+bc.map((c,i)=>c?'<button data-band="'+BK[i]+'" data-tip="'+BN[i]+': '+c+'" style="background:'+BC[i]+';flex:'+c+'">'+(c/cur.length>=.07?c:"")+'</button>':"").join("")+'</div>'
+  +'<div class="bcards">'+bc.map((c,i)=>'<button class="bcard" data-band="'+BK[i]+'"><i style="background:'+BC[i]+'"></i>'+BN[i]+'<b data-cu="'+c+'">'+c+'</b><span>'+(cur.length?Math.round(c/cur.length*100):0)+'% of ideas</span></button>').join("")+'</div>'
+  +'<div style="margin-top:8px">'+hist(cur)+'</div></div>';
+ h+='<div class="grid2"><div class="sec"><h3>Ideas screened per month</h3>'+barChart(ser)+'</div><div class="sec"><h3>Average score per month</h3>'+lineChart(ser)+'<div class="cap">Average score out of 100 for ideas screened that month.</div></div></div>';
+ const fa=[0,1,2,3,4].map(i=>r1(avgOf(cur.map(x=>x.f[i]||0))));const lo=fa.indexOf(Math.min(...fa));
+ const FN=["F1 Success and growth","F2 Net margin","F3 Price resilient","F4 Survives shifts","F5 Revenue target"];
+ h+='<div class="grid2"><div class="sec"><h3>Filter strength</h3>'+radar(fa)+'<div class="cap" style="text-align:center">Average per filter, out of 20. Weakest: <b style="color:var(--ng)">'+FN[lo]+'</b> ('+fa[lo]+').</div></div>'
+  +'<div class="sec"><h3>Average score per filter (out of 20)</h3>'+FN.map((nm,i)=>'<div class="hb"><span class="l" style="width:140px">'+nm+'</span><span class="t"><i class="gx" style="background:var(--'+(fa[i]>=14?"go":fa[i]>=10?"wa":"ng")+');width:'+fa[i]/20*100+'%"></i></span><span class="n">'+fa[i]+'</span></div>').join("")+'</div></div>';
+ const people=groupBy(cur,x=>x.b),teams=groupBy(cur,x=>x.t);
+ h+='<div class="grid2">'+(people.length>1?'<div class="sec"><h3>Top 5 people by ideas screened</h3>'+people.slice(0,5).map(p=>'<div class="hb"><span class="l" title="'+esc(p.key)+'">'+esc(p.key)+'</span><span class="t" style="width:'+Math.max(5,p.n/people[0].n*100)+'%;flex:none;max-width:60%" data-tip="'+esc(p.key)+': '+p.n+' ideas, average score '+p.a+'"><i class="gx" style="background:var(--ac);width:100%"></i></span><span class="n">'+p.n+" - avg "+p.a+'</span></div>').join("")+'</div>':"")
+  +(teams.length>1?'<div class="sec"><h3>Ideas screened by team</h3><div class="cap"><span class="dot" style="background:var(--go)"></span> GO <span class="dot" style="background:var(--wa)"></span> WATCH <span class="dot" style="background:var(--ng)"></span> NO-GO</div>'+hbars(teams,8)+'</div>':"")+'</div>';
+ if(teams.length>1){const grid=teams.slice(0,10).map(t=>{const c=Array(6).fill(0);t.l.forEach(x=>c[bi(x.s)]++);return {k:t.key,n:t.n,a:t.a,c}});const mx=Math.max(1,...grid.flatMap(r=>r.c));
+  h+='<div class="sec"><h3>Score bands by team</h3><table class="bt"><tr><th>Team</th>'+BN.map((b,i)=>'<th style="color:'+BC[i]+'">'+b+'</th>').join("")+'<th>Avg</th></tr>'+grid.map(r=>'<tr><td>'+esc(r.k)+' ('+r.n+')</td>'+r.c.map((c,i)=>'<td data-tip="'+esc(r.k)+' - '+BN[i]+': '+c+'" style="background:'+(c?BC[i]+Math.round((.18+.62*c/mx)*255).toString(16).padStart(2,"0"):"transparent")+'">'+(c||"-")+'</td>').join("")+'<td><b>'+r.a+'</b></td></tr>').join("")+'</table></div>'}
+ const sorted=[...cur].sort((a,b)=>b.s-a.s);
+ const li=a=>a.map(x=>'<li><span class="dot" style="background:'+BC[bi(x.s)]+'"></span><span class="nm" title="'+esc(x.p)+'">'+esc(x.p||"Untitled")+'<span class="mu"> - '+esc(x.b)+(x.t?", "+esc(x.t):"")+'</span></span><span class="sc">'+x.s+'</span></li>').join("");
+ if(sorted.length>=2)h+='<div class="grid2"><div class="sec"><h3>Top ideas</h3><ul class="lst">'+li(sorted.slice(0,3))+'</ul></div><div class="sec"><h3>Needs rescue</h3><ul class="lst">'+li(sorted.slice(-3).reverse())+'</ul></div></div>';
+ const rs=cur.filter(x=>x.rs>0&&x.f0!=null).map(x=>({...x,dl:x.s-x.f0})).sort((a,b)=>b.dl-a.dl);
+ if(rs.length)h+='<div class="sec"><h3>Resubmission impact</h3><div class="cap">'+rs.filter(x=>x.dl>0).length+' of '+rs.length+' resubmitted ideas gained points; average change '+(avgOf(rs.map(x=>x.dl))>=0?"+":"")+r1(avgOf(rs.map(x=>x.dl)))+'.</div><ul class="lst">'+rs.slice(0,5).map(x=>'<li><span class="nm">'+esc(x.p)+'</span><span class="mu">'+x.f0+' &rarr; '+x.s+'</span><span class="sc" style="color:var(--'+(x.dl>0?"go":x.dl<0?"ng":"mu")+')">'+(x.dl>0?"+":"")+x.dl+'</span></li>').join("")+'</ul></div>';
+ const cats=groupBy(cur,x=>x.c),divs=groupBy(cur,x=>x.dv);
+ h+='<div class="grid2"><div class="sec"><h3>By category</h3>'+hbars(cats,6)+'</div><div class="sec"><h3>By division</h3>'+hbars(divs,6)+'</div></div>';
+ h+='<div class="sec"><h3>Hierarchy view</h3><div class="mu" style="margin-bottom:6px">Ideas by reporting line, for the people you may see. Each line shows the ideas under that person (their own and their team\'s), with GO, WATCH, NO-GO and the average score.</div>'
+  +((st.hierarchy||[]).length?'<ul class="tree">'+st.hierarchy.map(n=>tnode(n,0)).join("")+'</ul>':'<div class="note">No ideas to show yet.</div>')+'</div>';
+ h+='<div class="mu">Counts use India time. Green is GO, amber WATCH, red NO-GO. Score is out of 100.</div>';
+ return h;
+}
+const V={email:"",sent:false,busy:false,msg:""};
+function verifyHtml(){
+ return '<div class="sec"><h3>Verify your email</h3><p class="mu" style="margin:0 0 8px">Enter your CavinKare work email. A one-time code is sent to you on Slack. This confirms who you are and fills in your name and team, so your ideas, logs and stats are yours.</p>'
+  +'<div class="bar"><input id="em" type="email" class="q" placeholder="name@cavinkare.com" value="'+esc(V.email)+'" autocomplete="email"><button class="btn p" id="vsend"'+(V.busy?" disabled":"")+'>'+(V.sent?"Send a new code":"Send code")+'</button></div>'
+  +(V.sent?'<p class="mu" style="margin:6px 0">Now type the 6-digit code from Slack.</p><div class="bar"><input id="cd" class="q" inputmode="numeric" maxlength="6" placeholder="6-digit code"><button class="btn p" id="vver">Verify</button></div>':'')
+  +'<div class="mu" id="vmsg">'+esc(V.msg)+'</div></div>';
+}
+function menuHtml(){
+ const m=D.me;
+ if(D.needsTeam)return '<div class="sec"><b>Verified</b> <span class="mu">'+esc([m.name,m.email].filter(Boolean).join(" - "))+'</span></div>'
+  +'<div class="sec"><h3>Select your team</h3><p class="mu" style="margin:0 0 8px">We do not have your team on record. Pick it once from the list; it is remembered, and it decides where your ideas show up for your team lead and Business Head.</p>'
+  +'<div class="bar"><select id="tm2" class="q"><option value="">- select your team -</option>'+(D.teams||[]).map(t=>'<option value="'+esc(t.team)+'">'+esc(t.team)+(t.businessHead?" - Business Head: "+esc(t.businessHead):" - Business Head: not assigned yet")+'</option>').join("")+'</select><button class="btn p" id="tmgo">Confirm team</button></div><div class="mu" id="tmmsg"></div></div>';
+ return '<div class="sec"><b>Verified</b> <span class="mu">'+esc([m.name,m.team,m.email,m.role].filter(Boolean).join(" - "))+'</span></div>'
+  +'<div class="menu3"><button class="mc" data-go="submit"><b>1. Submit an idea</b><span>Start with the input form. Claude researches it and scores it against the 6 Filters.</span></button>'
+  +'<button class="mc" data-go="logs"><b>2. Logs</b><span>The ideas you submitted. Team leads see their team, Business Heads their division, with score and verdict.</span></button>'
+  +'<button class="mc" data-go="stats"><b>3. Stats</b><span>Insights on the ideas, followed by the hierarchy view.</span></button></div>';
+}
+let FORMV=false;
+function showForm(rs){
+ FORMV=true;banner("");$("tabs").style.display="none";$("ttl").textContent=rs?"Resubmit an idea":"Submit an idea";
+ $("who").textContent=(D&&D.me&&D.me.name)?D.me.name+(D.me.team?" - "+D.me.team:""):"";
+ $("app").innerHTML='<div class="bar"><button class="btn" id="fback">Back</button></div><div id="sfroot"></div>';
+ SFForm($("sfroot"),{verified:{name:(rs&&rs.name)||(D&&D.me&&D.me.name)||"",team:(rs&&rs.team)||(D&&D.me&&D.me.team)||""},resub:rs,onSize:size,suffix:idNote,
+  send:text=>say(text,"Sent your form to Claude")});
+ size()}
+function render(){
+ if(!D){return}
+ if(FORMV)return;
+ $("tabs").style.display=(D.view==="logs"||D.view==="stats")?"":"none";
+ if(D.view==="verify"){$("ttl").textContent="Verify your email";$("who").textContent="";$("app").innerHTML=verifyHtml();return size()}
+ if(D.view==="menu"){$("ttl").textContent="Menu";$("who").textContent="";$("app").innerHTML=menuHtml();return size()}
+ $("who").textContent=D.me.name?(D.me.name+(D.me.team?" - "+D.me.team:"")+(D.me.canSeeAll?" - sees all ideas":"")+(D.me.verified?"":" - not verified by Slack code")):"";
+ $("ttl").textContent=tab==="logs"?"Logs":"Stats";
+ $("tl").className=tab==="logs"?"on":"";$("ts").className=tab==="stats"?"on":"";
+ const keep=document.activeElement&&document.activeElement.id==="q";
+ $("app").innerHTML=tab==="logs"?logs():stats();
+ if(keep&&$("q")){const q=$("q");q.focus();q.setSelectionRange(q.value.length,q.value.length)}
+ size();
+}
+document.addEventListener("input",e=>{if(e.target.id==="esr"&&ESC)ESC.reason=e.target.value;if(e.target.id==="q"){F.q=e.target.value;render()}if(e.target.id==="em")V.email=e.target.value.trim()});
+document.addEventListener("change",e=>{const id=e.target.id;if(id==="esf"&&ESC){ESC.filter=e.target.value;return}if(id==="steam"){S.team=e.target.value;return render()}if(id==="syear"){S.year=e.target.value;S.month="";S.per="all";return render()}if(id==="smonth"){S.month=e.target.value;S.per="all";return render()}if(id==="year"){F.year=e.target.value;if(F.month&&F.year&&F.month.slice(0,4)!==F.year)F.month="";return render()}if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}});
+function adopt(r){const d=r&&r.structuredContent;if(d){take({structuredContent:d});return true}return false}
+async function goMenu(){banner("");
+ if(TOKEN){try{const r=await callTool("open_home",{identityToken:TOKEN});if(adopt(r))return}catch(e){}}
+ await say("Show the menu."+idNote(),"Asked Claude to show the menu")}
+async function goView(v){banner("");
+ if(TOKEN){try{const r=await callTool("open_logs_view",{identityToken:TOKEN,view:v,limit:500});if(r.isError){banner(toolErr(r));return}if(adopt(r))return}catch(e){}}
+ await say((v==="stats"?"Show my stats.":"Show my logs.")+idNote(),"Asked Claude to show your "+v)}
+document.addEventListener("click",async e=>{
+ const t=e.target.closest("button,tr.row");if(!t)return;
+ if(t.id==="cpshow"){$("cpwrap").style.display="block";t.style.display="none";return size()}
+ if(t.id==="cpb"){const x=$("cpt");x.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}try{navigator.clipboard&&navigator.clipboard.writeText(x.value)}catch(_){}$("cpm").textContent=ok?"Copied. Paste it into the chat.":"Press Ctrl+C, then paste it into the chat.";return}
+ if(t.id==="tm"){return goMenu()}
+ if(t.id==="vsend"){
+  const ok=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(V.email);
+  if(!ok){V.msg="Enter a valid work email first.";return render()}
+  V.busy=true;V.msg="Sending the code to your Slack...";render();
+  try{const r=await callTool("request_identity_code",{email:V.email});
+   if(r.isError){V.msg=toolErr(r)}else{V.sent=true;V.msg="Code sent on Slack (a direct message in the Slack app). It works for 10 minutes."}}
+  catch(e){const ok2=await say("Verify my email: "+V.email+". Please send me the one-time code on Slack.","Asked Claude to send the code");V.sent=true;V.msg=ok2?"Asked Claude to send the code. Then type it below.":"Type this in the chat: Verify my email: "+V.email}
+  V.busy=false;render();return}
+ if(t.id==="vver"){
+  const code=($("cd")||{}).value||"";
+  if(!/^\d{6}$/.test(code.trim())){V.msg="The code has 6 digits.";return render()}
+  V.busy=true;V.msg="Verifying...";render();
+  try{const r=await callTool("verify_identity_code",{email:V.email,code:code.trim()});
+   if(r.isError){V.msg=toolErr(r);V.busy=false;return render()}
+   const d=toolJson(r)||{};if(!d.identityToken){V.msg="Could not verify. Request a new code.";V.busy=false;return render()}
+   TOKEN=d.identityToken;V.busy=false;V.msg="";
+   const h=await handoff(d);if(!h)banner("Verified. If Claude asks who you are, tell it: my identity token is "+TOKEN+".");
+   return goMenu()}
+  catch(e){V.busy=false;V.msg="";render();await say("My verification code for "+V.email+" is "+code.trim()+". Please verify me.","Sent your code to Claude");return}}
+ if(t.dataset.per){S.per=t.dataset.per;S.year="";S.month="";return render()}
+ if(t.dataset.sv!==undefined){S.v=t.dataset.sv;return render()}
+ if(t.dataset.band){F.band=t.dataset.band;tab="logs";pill="ALL";return render()}
+ if(t.id==="xband"){F.band="";return render()}
+ if(t.id==="tmgo"){const v=($("tm2")||{}).value||"";if(!v){$("tmmsg").textContent="Choose a team first.";return}$("tmmsg").textContent="Saving...";
+  if(TOKEN){try{const r=await callTool("set_my_team",{identityToken:TOKEN,team:v});if(r.isError){$("tmmsg").textContent=toolErr(r);return}
+    try{await req("ui/update-model-context",{content:[{type:"text",text:"6 Filters Test: the verified person's team is now "+v+"."}]},6000)}catch(_){}return goMenu()}catch(e){}}
+  await say("Set my team: "+v+". Please save it and show the menu."+idNote(),"Asked Claude to save your team");return}
+ if(t.dataset.go==="submit"){return showForm(null)}
+ if(t.id==="fback"){FORMV=false;return render()}
+ if(t.dataset.go==="logs"){return goView("logs")}
+ if(t.dataset.go==="stats"){return goView("stats")}
+ if(t.id==="tl"){tab="logs";return render()}if(t.id==="ts"){tab="stats";return render()}
+ if(t.dataset.p){pill=t.dataset.p;return render()}
+ if(t.dataset.a==="view"){
+  VIEW={id:t.dataset.id,busy:true};render();
+  try{const r=await callTool("get_idea",{identityToken:TOKEN,ideaId:t.dataset.id});if(r.isError){VIEW={id:t.dataset.id,err:toolErr(r)};return render()}
+   const j=toolJson(r)||{};VIEW={id:t.dataset.id,v:j.version,md:j.reportMarkdown};return render()}
+  catch(e){VIEW=null;render();await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.'+idNote(),"Asked Claude to open the report");return}}
+ if(t.id==="vclose"){VIEW=null;return render()}
+ if(t.dataset.a==="esc"){
+  ESC={id:t.dataset.id,busy:true,msg:"Finding your Business Head..."};render();
+  try{const r=await callTool("escalate_to_business_head",{identityToken:TOKEN,ideaId:t.dataset.id});
+   if(r.isError){ESC={id:t.dataset.id,err:toolErr(r)};return render()}
+   const j=toolJson(r)||{};ESC={id:t.dataset.id,heads:j.businessHeads||[],sent:j.alreadySent,filter:"ALL",reason:""};return render()}
+  catch(e){ESC=null;render();await say('Escalate to the business head: my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+').'+idNote(),"Asked Claude to start the escalation");return}}
+ if(t.id==="escx"){ESC=null;return render()}
+ if(t.id==="esgo"){
+  const reason=(ESC.reason||"").trim();if(reason.length<10){ESC.msg="Write at least 10 characters about what you dispute.";return render()}
+  const id=ESC.id,filter=ESC.filter||"ALL",resend=!!ESC.sent;ESC={id,busy:true,msg:"Sending the Slack message..."};render();
+  try{const r=await callTool("escalate_to_business_head",{identityToken:TOKEN,ideaId:id,confirm:true,filter,reason,resend});
+   if(r.isError){ESC={id,err:toolErr(r)};return render()}
+   const j=toolJson(r)||{};const to=(j.sentTo||[]).map(x=>x.name||x.email);
+   const idea=D.ideas.find(x=>x.id===id);if(idea){idea.bh="awaiting_business_head";idea.esc={s:"pending",to,at:new Date().toISOString(),f:filter,rs:reason,by:"",da:null,c:""}}
+   ESC={id,done:"Sent on Slack to "+to.join(", ")+". When they click Approve or Reject, the decision shows here in the Logs."+((j.failed||[]).length?" Could not reach: "+j.failed.map(x=>x.name||x.email).join(", ")+".":"")};return render()}
+  catch(e){ESC={id,err:"Could not send: "+(e&&e.message||"try again")};return render()}}
+ if(t.dataset.a==="open"){await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.'+idNote(),"Asked Claude to open the report");return}
+ if(t.dataset.a==="resub"){
+  if(TOKEN){banner("Opening the form with your saved answers...");try{const r=await callTool("open_input_form",{identityToken:TOKEN,ideaId:t.dataset.id});
+   if(r.isError){banner(toolErr(r));return}const f=r.structuredContent&&r.structuredContent.form;if(f&&f.ideaId&&f.values){banner("");return showForm(f)}}catch(e){}}
+  await say('Change the inputs of my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and resubmit it.'+idNote(),"Asked Claude to open the form for this idea");return}
+ if(t.dataset.a==="link"){try{await req("ui/open-link",{url:t.dataset.u},4000)}catch(x){window.open(t.dataset.u,"_blank")}return}
+ if(t.classList.contains("row")){open=open===t.dataset.id?null:t.dataset.id;render()}
+});
+/* ---- MCP Apps host bridge (postMessage JSON-RPC) ---- */
+let nid=1;const pend=new Map();
+function req(method,params,ms){return new Promise((ok,no)=>{const id=nid++;pend.set(id,{ok,no});parent.postMessage({jsonrpc:"2.0",id,method,params},"*");setTimeout(()=>{if(pend.has(id)){pend.delete(id);no(new Error("timeout"))}},ms||5000)})}
+function note(method,params){parent.postMessage({jsonrpc:"2.0",method,params:params||{}},"*")}
+let TOKEN="",DIRECT=true,HOSTCAPS={};
+const toolText=r=>((r&&r.content)||[]).filter(c=>c.type==="text").map(c=>c.text).join("\n");
+let LASTERR="";
+async function callTool(name,args){try{const r=await req("tools/call",{name,arguments:args||{}},30000);LASTERR="";return r}catch(e){LASTERR=String(e&&e.message||e);throw e}}
+function toolJson(r){try{return JSON.parse(toolText(r))}catch(e){return null}}
+function toolErr(r){const j=toolJson(r);return (j&&j.error)||toolText(r)||"Something went wrong."}
+/* Tell the person what happened, and give a copy box when the chat link does not work. */
+function banner(msg,copy,lazy){const b=$("bn");if(!b)return;if(!msg){b.innerHTML="";return size()}
+ const box=copy?'<textarea id="cpt" readonly>'+esc(copy)+'</textarea><div class="bar" style="margin:6px 0 0"><button class="btn p" id="cpb">Copy</button><span class="mu" id="cpm"></span></div>':"";
+ b.innerHTML='<div class="bnr">'+esc(msg)+(copy&&lazy?' <button class="xchip" id="cpshow">Nothing happened? Show the message to copy</button><div id="cpwrap" style="display:none">'+box+'</div>':box)+'</div>';size()}
+/* Post a message into the chat as the person. Content is a list of blocks (the MCP Apps format); older hosts get the single-block form. */
+async function say(text,what){
+ let ok=false,err="";
+ try{await req("ui/message",{role:"user",content:[{type:"text",text}]},8000);ok=true}
+ catch(e1){try{await req("ui/message",{role:"user",content:{type:"text",text}},8000);ok=true}catch(e2){err=String(e2&&e2.message||e1&&e1.message||"")}}
+ if(ok)banner((what||"Sent to Claude")+". Claude replies below."+(LASTERR?" (The page could not call the platform directly: "+LASTERR+".)":""),text,true);
+ else banner("The page could not post to the chat ("+(err||"no reply")+"). Copy this into the chat box and press Enter:",text);
+ return ok}
+/* Every message that needs Claude carries the verified identity, so the person is never asked to verify twice in a chat. */
+const idNote=()=>TOKEN?" I am already verified by Slack code in this chat, so do not ask me to verify again. My identityToken is "+TOKEN+".":"";
+/* Give Claude the verified identity privately, so it can submit ideas as this person. */
+async function handoff(d){
+ const t="6 Filters Test: this person is verified by Slack code. Name: "+d.name+". Team: "+(d.team||"(not set)")+". Email: "+d.email+". identityToken: "+d.identityToken+". Use this identityToken in 6 Filter Test tool calls for this person. Do not ask them to verify again and do not write the token in chat.";
+ try{await req("ui/update-model-context",{content:[{type:"text",text:t}]},6000);return true}catch(e){return false}}
+function take(p){
+ let d=p&&p.structuredContent;
+ if(d&&d.token)TOKEN=String(d.token);
+ if(!d&&p&&p.content){for(const c of p.content){if(c.type==="text"){try{const j=JSON.parse(c.text);if(j&&(j.ideas||j.view))d=j}catch(e){}}}}
+ if(d&&(d.view==="verify"||d.view==="menu")){D=d;FORMV=false;render();return}
+ if(d&&d.ideas){D=d;FORMV=false;tab=d.view==="stats"?"stats":"logs";if(d.filters&&d.filters.team)F.team=d.filters.team;render()}
+}
+window.addEventListener("message",e=>{const m=e.data;if(!m||m.jsonrpc!=="2.0")return;
+ if(m.method){
+  if(m.method==="ui/notifications/tool-result")take(m.params);
+  if(m.id!=null&&m.method==="ui/resource-teardown")parent.postMessage({jsonrpc:"2.0",id:m.id,result:{}},"*");
+  return}
+ if(m.id!=null&&pend.has(m.id)){const p=pend.get(m.id);pend.delete(m.id);m.error?p.no(new Error(m.error.message||"error")):p.ok(m.result||{})}});
+async function init(){
+ const p={protocolVersion:"2026-01-26",appInfo:{name:"six-filter-logs",version:"1.0.0"},appCapabilities:{}};
+ try{const ir=await req("ui/initialize",p,2500);HOSTCAPS=(ir&&ir.hostCapabilities)||{}}catch(e){try{await req("initialize",{...p,capabilities:{},clientInfo:p.appInfo},2500)}catch(e2){}}
+ note("ui/notifications/initialized");size()}
+function size(){note("ui/notifications/size-changed",{width:Math.ceil(document.documentElement.scrollWidth),height:Math.ceil(document.documentElement.scrollHeight)})}
+new ResizeObserver(()=>size()).observe(document.body);
+init();
+</script></body></html>
