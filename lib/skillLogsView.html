@@ -64,6 +64,7 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 .rc li,.you li{margin:5px 0}.you{border-color:var(--ac)}.you h3{color:var(--ac)}
 .xchip{border:1px solid var(--ac);color:var(--ac);background:none;border-radius:999px;padding:1px 8px;font:inherit;font-size:11px;cursor:pointer;margin-left:6px}
 @media(max-width:620px){.hide-s{display:none}}
+/*FORM_CSS*/
 </style></head><body>
 <div class="top"><div><h1>6 Filters Test: <span id="ttl">Logs</span></h1><div class="sub" id="who">Loading...</div></div>
 <div class="tabs" id="tabs"><button id="tm">Menu</button> <button id="tl" class="on">Logs</button> <button id="ts">Stats</button></div></div>
@@ -71,6 +72,7 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 <div id="bn"></div>
 <div id="app"><div class="note">Loading your ideas...</div></div>
 <script>
+/*FORM_JS*/
 let D=null,tab="logs",pill="ALL",open=null;const F={q:"",team:"",year:"",month:"",by:"",cat:"",scope:"all",band:""};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -259,8 +261,17 @@ function menuHtml(){
   +'<button class="mc" data-go="logs"><b>2. Logs</b><span>The ideas you submitted. Team leads see their team, Business Heads their division, with score and verdict.</span></button>'
   +'<button class="mc" data-go="stats"><b>3. Stats</b><span>Insights on the ideas, followed by the hierarchy view.</span></button></div>';
 }
+let FORMV=false;
+function showForm(rs){
+ FORMV=true;banner("");$("tabs").style.display="none";$("ttl").textContent=rs?"Resubmit an idea":"Submit an idea";
+ $("who").textContent=(D&&D.me&&D.me.name)?D.me.name+(D.me.team?" - "+D.me.team:""):"";
+ $("app").innerHTML='<div class="bar"><button class="btn" id="fback">Back</button></div><div id="sfroot"></div>';
+ SFForm($("sfroot"),{verified:{name:(rs&&rs.name)||(D&&D.me&&D.me.name)||"",team:(rs&&rs.team)||(D&&D.me&&D.me.team)||""},resub:rs,onSize:size,suffix:idNote,
+  send:text=>say(text,"Sent your form to Claude")});
+ size()}
 function render(){
  if(!D){return}
+ if(FORMV)return;
  $("tabs").style.display=(D.view==="logs"||D.view==="stats")?"":"none";
  if(D.view==="verify"){$("ttl").textContent="Verify your email";$("who").textContent="";$("app").innerHTML=verifyHtml();return size()}
  if(D.view==="menu"){$("ttl").textContent="Menu";$("who").textContent="";$("app").innerHTML=menuHtml();return size()}
@@ -313,13 +324,17 @@ document.addEventListener("click",async e=>{
   if(TOKEN){try{const r=await callTool("set_my_team",{identityToken:TOKEN,team:v});if(r.isError){$("tmmsg").textContent=toolErr(r);return}
     try{await req("ui/update-model-context",{content:[{type:"text",text:"6 Filters Test: the verified person's team is now "+v+"."}]},6000)}catch(_){}return goMenu()}catch(e){}}
   await say("Set my team: "+v+". Please save it and show the menu."+idNote(),"Asked Claude to save your team");return}
- if(t.dataset.go==="submit"){await say("Submit an idea: open the input form for me."+idNote(),"Asked Claude to open the input form");return}
+ if(t.dataset.go==="submit"){return showForm(null)}
+ if(t.id==="fback"){FORMV=false;return render()}
  if(t.dataset.go==="logs"){return goView("logs")}
  if(t.dataset.go==="stats"){return goView("stats")}
  if(t.id==="tl"){tab="logs";return render()}if(t.id==="ts"){tab="stats";return render()}
  if(t.dataset.p){pill=t.dataset.p;return render()}
  if(t.dataset.a==="open"){await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.'+idNote(),"Asked Claude to open the report");return}
- if(t.dataset.a==="resub"){await say('Change the inputs of my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and resubmit it.'+idNote(),"Asked Claude to open the form for this idea");return}
+ if(t.dataset.a==="resub"){
+  if(TOKEN){banner("Opening the form with your saved answers...");try{const r=await callTool("open_input_form",{identityToken:TOKEN,ideaId:t.dataset.id});
+   if(r.isError){banner(toolErr(r));return}const f=r.structuredContent&&r.structuredContent.form;if(f&&f.ideaId&&f.values){banner("");return showForm(f)}}catch(e){}}
+  await say('Change the inputs of my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and resubmit it.'+idNote(),"Asked Claude to open the form for this idea");return}
  if(t.dataset.a==="link"){try{await req("ui/open-link",{url:t.dataset.u},4000)}catch(x){window.open(t.dataset.u,"_blank")}return}
  if(t.classList.contains("row")){open=open===t.dataset.id?null:t.dataset.id;render()}
 });
@@ -354,8 +369,8 @@ function take(p){
  let d=p&&p.structuredContent;
  if(d&&d.token)TOKEN=String(d.token);
  if(!d&&p&&p.content){for(const c of p.content){if(c.type==="text"){try{const j=JSON.parse(c.text);if(j&&(j.ideas||j.view))d=j}catch(e){}}}}
- if(d&&(d.view==="verify"||d.view==="menu")){D=d;render();return}
- if(d&&d.ideas){D=d;tab=d.view==="stats"?"stats":"logs";if(d.filters&&d.filters.team)F.team=d.filters.team;render()}
+ if(d&&(d.view==="verify"||d.view==="menu")){D=d;FORMV=false;render();return}
+ if(d&&d.ideas){D=d;FORMV=false;tab=d.view==="stats"?"stats":"logs";if(d.filters&&d.filters.team)F.team=d.filters.team;render()}
 }
 window.addEventListener("message",e=>{const m=e.data;if(!m||m.jsonrpc!=="2.0")return;
  if(m.method){

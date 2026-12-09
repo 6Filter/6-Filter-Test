@@ -77,11 +77,24 @@ const text = (pg) => pg.evaluate(() => document.body.innerText);
   await pg.click("#tm"); await wait(pg);
   assert.match(await text(pg), /Submit an idea/);
   await pg.click('[data-go="submit"]'); await wait(pg);
+  assert.equal(await pg.evaluate(() => window.__log.msgs.length), 0, "Submit opens the form itself, no chat message");
+  assert.ok(await pg.$("#sff2"), "form is shown at once");
+  assert.ok((await pg.inputValue("#sff0")).length > 0, "verified name is filled");
+  assert.equal(await pg.$eval("#sff4", (e) => e.tagName), "SELECT", "Division is a real dropdown");
+  assert.ok((await pg.$$eval("#sff4 option", (o) => o.length)) > 10, "Division list has its options");
+  await pg.selectOption("#sff4", "__other"); assert.ok(await pg.isVisible("#sff4o"), "Other opens a typing box");
+  await pg.fill("#sff4o", "Home Care"); await pg.selectOption("#sff5", "South"); await pg.selectOption("#sff14", "Mature or cluttered category");
+  await pg.fill("#sff2", "Test oil");
+  assert.equal(await pg.textContent("#sfsend"), "Send");
+  await pg.click("#sfsend"); await wait(pg);
   const msgs = await pg.evaluate(() => window.__log.msgs);
-  assert.ok(msgs.length === 1 && Array.isArray(msgs[0].content) && /Submit an idea/.test(msgs[0].content[0].text), "Submit sends one chat message in the list format");
-  assert.match(msgs[0].content[0].text, /identityToken is tok123/, "Submit message carries the verified identity");
-  assert.match(msgs[0].content[0].text, /do not ask me to verify again/);
-  assert.match(await text(pg), /Asked Claude to open the input form/);
+  assert.ok(msgs.length === 1 && Array.isArray(msgs[0].content), "Send posts one chat message in the list format");
+  const t0 = msgs[0].content[0].text;
+  assert.match(t0, /=== 6 FILTERS TEST - INPUT FORM ===/); assert.match(t0, /Proposition name: Test oil/); assert.match(t0, /Division: Home Care/); assert.match(t0, /Launch geography: South/);
+  assert.match(t0, /identityToken is tok123/); assert.match(t0, /do not ask me to verify again/);
+  assert.equal(await pg.textContent("#sfsend"), "Sent");
+  await pg.click("#fback"); await wait(pg); assert.match(await text(pg), /Submit an idea/);
+  assert.ok(!errs.length, "no page errors: " + errs.join("|"));
   await b.close();
 }
 // 2) host without tools/call: falls back to chat messages, and tells the person
