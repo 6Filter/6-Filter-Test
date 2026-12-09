@@ -277,10 +277,10 @@ document.addEventListener("change",e=>{const id=e.target.id;if(id==="steam"){S.t
 function adopt(r){const d=r&&r.structuredContent;if(d){take({structuredContent:d});return true}return false}
 async function goMenu(){banner("");
  if(TOKEN){try{const r=await callTool("open_home",{identityToken:TOKEN});if(adopt(r))return}catch(e){}}
- await say("Show the menu.","Asked Claude to show the menu")}
+ await say("Show the menu."+idNote(),"Asked Claude to show the menu")}
 async function goView(v){banner("");
  if(TOKEN){try{const r=await callTool("open_logs_view",{identityToken:TOKEN,view:v,limit:500});if(r.isError){banner(toolErr(r));return}if(adopt(r))return}catch(e){}}
- await say(v==="stats"?"Show my stats.":"Show my logs.","Asked Claude to show your "+v)}
+ await say((v==="stats"?"Show my stats.":"Show my logs.")+idNote(),"Asked Claude to show your "+v)}
 document.addEventListener("click",async e=>{
  const t=e.target.closest("button,tr.row");if(!t)return;
  if(t.id==="cpshow"){$("cpwrap").style.display="block";t.style.display="none";return size()}
@@ -312,14 +312,14 @@ document.addEventListener("click",async e=>{
  if(t.id==="tmgo"){const v=($("tm2")||{}).value||"";if(!v){$("tmmsg").textContent="Choose a team first.";return}$("tmmsg").textContent="Saving...";
   if(TOKEN){try{const r=await callTool("set_my_team",{identityToken:TOKEN,team:v});if(r.isError){$("tmmsg").textContent=toolErr(r);return}
     try{await req("ui/update-model-context",{content:[{type:"text",text:"6 Filters Test: the verified person's team is now "+v+"."}]},6000)}catch(_){}return goMenu()}catch(e){}}
-  await say("Set my team: "+v+". Please save it and show the menu.","Asked Claude to save your team");return}
- if(t.dataset.go==="submit"){await say("Submit an idea: open the input form for me.","Asked Claude to open the input form");return}
+  await say("Set my team: "+v+". Please save it and show the menu."+idNote(),"Asked Claude to save your team");return}
+ if(t.dataset.go==="submit"){await say("Submit an idea: open the input form for me."+idNote(),"Asked Claude to open the input form");return}
  if(t.dataset.go==="logs"){return goView("logs")}
  if(t.dataset.go==="stats"){return goView("stats")}
  if(t.id==="tl"){tab="logs";return render()}if(t.id==="ts"){tab="stats";return render()}
  if(t.dataset.p){pill=t.dataset.p;return render()}
- if(t.dataset.a==="open"){await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.',"Asked Claude to open the report");return}
- if(t.dataset.a==="resub"){await say('Change the inputs of my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and resubmit it.',"Asked Claude to open the form for this idea");return}
+ if(t.dataset.a==="open"){await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.'+idNote(),"Asked Claude to open the report");return}
+ if(t.dataset.a==="resub"){await say('Change the inputs of my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and resubmit it.'+idNote(),"Asked Claude to open the form for this idea");return}
  if(t.dataset.a==="link"){try{await req("ui/open-link",{url:t.dataset.u},4000)}catch(x){window.open(t.dataset.u,"_blank")}return}
  if(t.classList.contains("row")){open=open===t.dataset.id?null:t.dataset.id;render()}
 });
@@ -344,12 +344,15 @@ async function say(text,what){
  if(ok)banner((what||"Sent to Claude")+". Claude replies below.",text,true);
  else banner("The page could not post to the chat ("+(err||"no reply")+"). Copy this into the chat box and press Enter:",text);
  return ok}
+/* Every message that needs Claude carries the verified identity, so the person is never asked to verify twice in a chat. */
+const idNote=()=>TOKEN?" I am already verified by Slack code in this chat, so do not ask me to verify again. My identityToken is "+TOKEN+".":"";
 /* Give Claude the verified identity privately, so it can submit ideas as this person. */
 async function handoff(d){
  const t="6 Filters Test: this person is verified by Slack code. Name: "+d.name+". Team: "+(d.team||"(not set)")+". Email: "+d.email+". identityToken: "+d.identityToken+". Use this identityToken in 6 Filter Test tool calls for this person. Do not ask them to verify again and do not write the token in chat.";
  try{await req("ui/update-model-context",{content:[{type:"text",text:t}]},6000);return true}catch(e){return false}}
 function take(p){
  let d=p&&p.structuredContent;
+ if(d&&d.token)TOKEN=String(d.token);
  if(!d&&p&&p.content){for(const c of p.content){if(c.type==="text"){try{const j=JSON.parse(c.text);if(j&&(j.ideas||j.view))d=j}catch(e){}}}}
  if(d&&(d.view==="verify"||d.view==="menu")){D=d;render();return}
  if(d&&d.ideas){D=d;tab=d.view==="stats"?"stats":"logs";if(d.filters&&d.filters.team)F.team=d.filters.team;render()}

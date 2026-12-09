@@ -79,6 +79,8 @@ const text = (pg) => pg.evaluate(() => document.body.innerText);
   await pg.click('[data-go="submit"]'); await wait(pg);
   const msgs = await pg.evaluate(() => window.__log.msgs);
   assert.ok(msgs.length === 1 && Array.isArray(msgs[0].content) && /Submit an idea/.test(msgs[0].content[0].text), "Submit sends one chat message in the list format");
+  assert.match(msgs[0].content[0].text, /identityToken is tok123/, "Submit message carries the verified identity");
+  assert.match(msgs[0].content[0].text, /do not ask me to verify again/);
   assert.match(await text(pg), /Asked Claude to open the input form/);
   await b.close();
 }
