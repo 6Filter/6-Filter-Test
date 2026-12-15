@@ -83,7 +83,26 @@ const rsText=r=>r.rs>0?(r.rs+" resubmission"+(r.rs===1?"":"s")):"No resubmission
 const chText=r=>r.rs>0?((r.sc>0?"Score up "+r.sc:r.sc<0?"Score down "+Math.abs(r.sc):"Score unchanged")+" after "+r.rs+" resubmission"+(r.rs===1?"":"s")):"";
 const bhText=r=>{const e=r.esc;if(e){const d=String(e.da||"").slice(0,10);return e.s==="pending"?"Escalated to "+e.to.join(", ")+": waiting":(e.s==="approved"?"Approved by ":"Rejected by ")+e.by+(d?" on "+d:"")}
  return r.bh==="awaiting_business_head"?"Waiting for business head":r.bh&&r.bh!=="skill"?"Decided by business head":"Not needed"};
-let ESC=null,VIEW=null;
+let ESC=null,VIEW=null,GHOST=null;
+function ghostLabel(g){
+ if(!g)return "—";
+ if(g.status==="pending")return 'pending'+(g.noResponse!=null?' <span class="mu">'+g.noResponse+' no response</span>':"");
+ return "👍 "+(g.go||0)+" · 👎 "+(g.nogo||0)+(g.noResponse?' <span class="mu">'+g.noResponse+' no response</span>':"");
+}
+function ghostPanel(r){
+ if(!GHOST||GHOST.id!==r.id)return"";
+ let h='<div class="sec" style="margin-top:8px"><h3>Ghost Mode</h3>';
+ if(GHOST.busy)return h+'<div class="mu">'+esc(GHOST.msg||"Working...")+'</div></div>';
+ if(GHOST.done)return h+'<div>'+esc(GHOST.done)+'</div><div class="acts"><button class="btn" id="ghx">Close</button></div></div>';
+ if(GHOST.err)return h+'<div style="color:var(--ng)">'+esc(GHOST.err)+'</div><div class="acts"><button class="btn" id="ghx">Close</button></div></div>';
+ h+='<div class="mu">Share anonymously with other Business Heads for an advisory GO or NO-GO. Votes never change score or verdict.</div>'
+  +'<div style="color:#8a5a00;margin:4px 0">Brand or product names can reveal the team.</div>'
+  +'<div style="max-height:180px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:6px;margin:6px 0">'
+  +(GHOST.recipients||[]).map(x=>'<label style="display:flex;gap:6px;align-items:center;padding:3px 0"><input type="checkbox" data-gh="'+esc(x.email)+'"'+(GHOST.selected&&GHOST.selected.includes(x.email)?" checked":"")+'> '+esc(x.name||x.email)+(x.team?" · "+esc(x.team):"")+'</label>').join("")
+  +((GHOST.recipients||[]).length?"":'<div class="mu">No other Business Heads available.</div>')
+  +'</div><div class="mu" style="color:var(--ng)">'+esc(GHOST.msg||"")+'</div>'
+  +'<div class="acts"><button class="btn p" id="ghgo">Send ('+((GHOST.selected||[]).length)+'/10)</button><button class="btn" id="ghx">Cancel</button></div></div>';
+ return h}
 function escPanel(r){
  if(!ESC||ESC.id!==r.id)return"";
  let h='<div class="sec" style="margin-top:8px"><h3>Escalate to the Business Head</h3>';
@@ -120,26 +139,28 @@ function logs(){
   +'<button class="btn" data-a="link" data-u="'+esc((D.origin||"")+"/templates/6-filter-test-bulk-template.xlsx")+'">Download bulk template</button></div>';
  if(D.truncated)h+='<div class="note">Showing the latest '+D.shown+' of '+D.matching+' ideas. Ask Claude to narrow it by team, month or verdict.</div>';
  if(!shown.length)return h+'<div class="note">No ideas match.</div>';
- h+='<table><thead><tr><th>Status</th><th>Proposition</th><th class="hide-s">Team</th><th class="hide-s">Created by</th><th>Filters</th><th class="hide-s">Submitted</th></tr></thead><tbody>';
+ h+='<table><thead><tr><th>Status</th><th>Proposition</th><th class="hide-s">Team</th><th class="hide-s">Created by</th><th>Ghost votes</th><th>Filters</th><th class="hide-s">Submitted</th></tr></thead><tbody>';
  shown.forEach(r=>{
   h+='<tr class="row" data-id="'+esc(r.id)+'"><td><span class="tag '+r.v+'">'+r.v+'</span><div class="mu">Score '+pc(r)+'%</div><span class="chip">'+rsText(r)+'</span>'+(r.rs>0?'<span class="chip up">'+esc(chText(r))+'</span>':'')+'</td>'
    +'<td><b>'+esc(r.p||"Untitled idea")+'</b><div class="mu">'+esc(r.cat)+(r.div?" - "+esc(r.div):"")+'</div></td>'
    +'<td class="hide-s">'+esc(r.team)+'</td><td class="hide-s">'+esc(r.by)+'<div class="mu">'+bhText(r)+'</div></td>'
+   +'<td class="mu">'+ghostLabel(r.ghost)+'</td>'
    +'<td><div class="seg" title="'+r.fs.map((s,i)=>"F"+(i+1)+": "+s+"/20").join("  ")+'">'+r.fs.map(s=>'<i class="'+tone(s)+'"></i>').join("")+'</div><div class="mu">'+r.t+" / "+r.m+'</div></td>'
    +'<td class="hide-s mu">'+esc(String(r.at||"").slice(0,10))+'</td></tr>';
   if(open===r.id){
    const u=D.origin+"/api/skill-ideas?id="+encodeURIComponent(r.id)+"&download=";
-   h+='<tr class="det"><td colspan="6"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
+   h+='<tr class="det"><td colspan="7"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
     +(r.fs.length?'<div class="mu">'+r.fs.map((s,i)=>"F"+(i+1)+" "+s+"/20").join("  |  ")+'</div>':'')
     +(r.esc?'<div class="sec" style="margin-top:8px"><b>'+esc(bhText(r))+'</b><div class="mu">Filter: '+esc(r.esc.f||"ALL")+' - '+esc(r.esc.rs||"")+'</div>'+(r.esc.c?'<div style="margin-top:4px">Business Head comment: '+esc(r.esc.c)+'</div>':"")+'</div>':"")
     +(r.trail.length>1?'<div style="margin-top:4px"><b>'+esc(chText(r))+'</b><div class="mu">'+esc(r.trail.join("  ->  "))+'</div></div>':'')
     +'<div class="acts"><button class="btn p" data-a="view" data-id="'+esc(r.id)+'">View report</button>'
     +(r.mine&&r.sv&&r.sv!=="GO"&&!(r.esc&&r.esc.s!=="pending")?'<button class="btn" data-a="esc" data-id="'+esc(r.id)+'">'+(r.esc?"Send to Business Head again":"Escalate to Business Head")+'</button>':"")
+    +((D.me&&D.me.canGhost)||r.canGhost?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Ghost Mode</button>':"")
     +(r.mine?'<button class="btn" data-a="resub" data-id="'+esc(r.id)+'">Resubmit</button>':'')
     +'<button class="btn" data-a="link" data-u="'+esc(u+"output")+'">Output PDF</button>'
     +'<button class="btn" data-a="link" data-u="'+esc(u+"inputs")+'">Inputs PDF</button>'
     +'<button class="btn" data-a="link" data-u="'+esc(u+"inputs-xlsx")+'">Inputs Excel</button></div>'
-    +escPanel(r)+reportPanel(r)+'<div class="mu" style="margin-top:4px">PDF and Excel open in your browser. If asked, sign in to the platform once.</div></td></tr>';
+    +escPanel(r)+ghostPanel(r)+reportPanel(r)+'<div class="mu" style="margin-top:4px">PDF and Excel open in your browser. If asked, sign in to the platform once.</div></td></tr>';
   }
  });
  return h+"</tbody></table>";
@@ -306,7 +327,7 @@ function render(){
  size();
 }
 document.addEventListener("input",e=>{if(e.target.id==="esr"&&ESC)ESC.reason=e.target.value;if(e.target.id==="q"){F.q=e.target.value;render()}if(e.target.id==="em")V.email=e.target.value.trim()});
-document.addEventListener("change",e=>{const id=e.target.id;if(id==="esf"&&ESC){ESC.filter=e.target.value;return}if(id==="steam"){S.team=e.target.value;return render()}if(id==="syear"){S.year=e.target.value;S.month="";S.per="all";return render()}if(id==="smonth"){S.month=e.target.value;S.per="all";return render()}if(id==="year"){F.year=e.target.value;if(F.month&&F.year&&F.month.slice(0,4)!==F.year)F.month="";return render()}if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}});
+document.addEventListener("change",e=>{const id=e.target.id;if(id==="esf"&&ESC){ESC.filter=e.target.value;return}if(e.target.dataset&&e.target.dataset.gh&&GHOST){const em=e.target.dataset.gh;const set=new Set(GHOST.selected||[]);if(e.target.checked){if(set.size<10)set.add(em)}else set.delete(em);GHOST.selected=[...set];return render()}if(id==="steam"){S.team=e.target.value;return render()}if(id==="syear"){S.year=e.target.value;S.month="";S.per="all";return render()}if(id==="smonth"){S.month=e.target.value;S.per="all";return render()}if(id==="year"){F.year=e.target.value;if(F.month&&F.year&&F.month.slice(0,4)!==F.year)F.month="";return render()}if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}});
 function adopt(r){const d=r&&r.structuredContent;if(d){take({structuredContent:d});return true}return false}
 async function goMenu(){banner("");
  if(TOKEN){try{const r=await callTool("open_home",{identityToken:TOKEN});if(adopt(r))return}catch(e){}}
@@ -374,6 +395,21 @@ document.addEventListener("click",async e=>{
    const idea=D.ideas.find(x=>x.id===id);if(idea){idea.bh="awaiting_business_head";idea.esc={s:"pending",to,at:new Date().toISOString(),f:filter,rs:reason,by:"",da:null,c:""}}
    ESC={id,done:"Sent on Slack to "+to.join(", ")+". When they click Approve or Reject, the decision shows here in the Logs."+((j.failed||[]).length?" Could not reach: "+j.failed.map(x=>x.name||x.email).join(", ")+".":"")};return render()}
   catch(e){ESC={id,err:"Could not send: "+(e&&e.message||"try again")};return render()}}
+ if(t.dataset.a==="ghost"){
+  GHOST={id:t.dataset.id,busy:true,msg:"Loading Business Heads..."};render();
+  try{const r=await callTool("ghost_list_recipients",{identityToken:TOKEN,ideaId:t.dataset.id});
+   if(r.isError){GHOST={id:t.dataset.id,err:toolErr(r)};return render()}
+   const j=toolJson(r)||{};GHOST={id:t.dataset.id,recipients:j.recipients||[],selected:[],msg:""};return render()}
+  catch(e){GHOST=null;render();await say("List Ghost Mode recipients for idea "+t.dataset.id+"."+idNote(),"Asked Claude for Ghost Mode recipients");return}}
+ if(t.id==="ghx"){GHOST=null;return render()}
+ if(t.id==="ghgo"){
+  const selected=(GHOST.selected||[]).slice(0,10);if(!selected.length){GHOST.msg="Choose at least one Business Head.";return render()}
+  const id=GHOST.id;GHOST={id,busy:true,msg:"Sending anonymous Ghost Mode share..."};render();
+  try{const r=await callTool("ghost_share_idea",{identityToken:TOKEN,ideaId:id,recipientEmails:selected});
+   if(r.isError){GHOST={id,err:toolErr(r)};return render()}
+   const j=toolJson(r)||{};const idea=D.ideas.find(x=>x.id===id);if(idea)idea.ghost={status:"pending",go:0,nogo:0,noResponse:selected.length};
+   GHOST={id,done:(j.note||"Shared.")+((j.failed||[]).length?" Could not reach: "+j.failed.map(x=>x.email).join(", ")+".":"")};return render()}
+  catch(e){GHOST={id,err:"Could not send: "+(e&&e.message||"try again")};return render()}}
  if(t.dataset.a==="open"){await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.'+idNote(),"Asked Claude to open the report");return}
  if(t.dataset.a==="resub"){await say("Resubmit my idea "+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+idNote(),"Asked Claude to resubmit this idea");return}
  if(t.dataset.a==="link"){try{await req("ui/open-link",{url:t.dataset.u},4000)}catch(x){window.open(t.dataset.u,"_blank")}return}
