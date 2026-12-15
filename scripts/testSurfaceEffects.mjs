@@ -154,6 +154,7 @@ const protectedRoutes = [
   ["POST", `/api/propositions/${id}/correct-division`],
   ["POST", `/api/propositions/${id}/request-division-review`],
   ["GET", "/api/admin/division-confirmations"],
+  ["GET", "/api/skill-ideas"],
   ["POST", `/api/propositions/${id}/reset-margin-floor`],
   ["POST", `/api/propositions/${id}/reassess-f4`],
   ["POST", `/api/propositions/${id}/verify-f4`],

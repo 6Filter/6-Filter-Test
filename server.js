@@ -13,6 +13,8 @@ import { listProvidersForClient } from "./lib/llmContext.js";
 import { applySecurityHeaders } from "./lib/securityHeaders.js";
 import { installHttpPerformance } from "./lib/httpPerformance.js";
 import { handleMcpHttp } from "./lib/mcpHttp.js";
+import { handleBhReview } from "./lib/bhReview.js";
+import { serveBulkTemplate } from "./lib/serveBulkTemplate.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(__dirname, "dist");
@@ -70,6 +72,9 @@ const server = createServer(async (req, res) => {
   applySecurityHeaders(res);
   installHttpPerformance(req, res);
   try {
+    // Public template download — no login, before any auth / API / MCP.
+    if (await serveBulkTemplate(req, res)) return;
+    if (await handleBhReview(req, res)) return;
     if (await handleMcpHttp(req, res)) return;
     const handled = await handleApiRequest(req, res);
     if (handled) return;

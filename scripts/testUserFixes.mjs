@@ -7,9 +7,11 @@ import { computeGoNoGo, previewAdvisoryChecks, scoreAdvisoryChecks } from "../li
 import { lockedFloorForProposition } from "../lib/divisionMargin.js";
 import { easeScreeningChecks, f4Improvement, liftSealedChecks, scoringDocForEnteredCredit } from "../lib/enteredFieldCredit.js";
 import { researchHashFor } from "../lib/researchCache.js";
+import { researchInputKey } from "../lib/researchInputKey.js";
 import { researchStepFields, stepFingerprint as stepFp } from "../lib/researchStepCache.js";
 import { parseIdeaAnalysis, buildIdeaAnalysisUser } from "../lib/ideaWorkAnalysis.js";
 import { typedResearchBrief } from "../lib/propositionAiFirstPass.js";
+import { TECH_SHIFT_DIMENSIONS } from "../lib/techShiftRisk.js";
 
 const none = displayCopy("Gap derivation none", {});
 assert.match(none, /Write a full sentence/);
@@ -95,13 +97,114 @@ assert.notEqual(stepFp("f1", before.f1), stepFp("f1", after.f1));
 assert.equal(stepFp("f4", before.f4), stepFp("f4", after.f4));
 
 const form = readFileSync(new URL("../src/PropositionForm.jsx", import.meta.url), "utf8");
-const keyFn = form.slice(form.indexOf("function researchInputKey"), form.indexOf("function preferOutputView"));
+const keySrc = readFileSync(new URL("../lib/researchInputKey.js", import.meta.url), "utf8");
+assert.match(form, /from ["']\.\.\/lib\/researchInputKey\.js["']/);
 for (const field of ["gapDerivation", "parityExceptions", "growthRoute", "growthArgument", "grammage"]) {
-  assert.match(keyFn, new RegExp(field));
+  assert.match(keySrc, new RegExp(field));
 }
-// Derived GST/MRP must stay out of the forceResearch key so Filter 4 does not re-roll.
-assert.doesNotMatch(keyFn, /\bmrpInr\b/);
-assert.doesNotMatch(keyFn, /\bgstRatePct\b/);
+// Person-entered COGS/margin belong in the CN key.
+assert.match(keySrc, /cogsAtScale/);
+assert.match(keySrc, /netMarginAtScale/);
+assert.match(keySrc, /gstRatePct/);
+assert.match(keySrc, /mrpInr/);
+assert.match(keySrc, /gstBasis/);
+
+// G1–G4: platform-filled values must not look like a person edit; person edits must.
+const gBase = {
+  name: "g-key",
+  ideaDescription: "daily electrolyte",
+  category: "Beverages",
+  division: "Personal Care",
+  f1: { benchmark: "Electral", gapDerivation: "stays cold", growthRoute: "penetration", growthArgument: "first draft" },
+  f2: { grammage: "100 ml", cogsAtScale: 30, netMarginAtScale: 55, gstRatePct: 18, gstBasis: "AI estimate from a web search", mrpInr: 199, mrpOverride: false },
+  f3: { volumeLossJustification: "Price stays flat." },
+  f4: {
+    techShiftRisk: {
+      aiSourced: true,
+      overallRisk: "Low",
+      dimensions: Object.fromEntries(
+        TECH_SHIFT_DIMENSIONS.map((k) => [k, { risk: "Low", reason: "stable format" }])
+      ),
+    },
+    userInputs: Object.fromEntries(TECH_SHIFT_DIMENSIONS.map((k) => [k, { rating: "", pov: "" }])),
+    f4MitigationResponses: Object.fromEntries(TECH_SHIFT_DIMENSIONS.map((k) => [k, ""])),
+  },
+};
+const g1Key = researchInputKey(gBase);
+assert.equal(
+  researchInputKey({ ...gBase, f2: { ...gBase.f2, gstRatePct: 5 } }),
+  g1Key,
+  "G1 platform-derived GST (gstBasis set) changes: the key is UNCHANGED"
+);
+assert.notEqual(
+  researchInputKey({
+    ...gBase,
+    f2: { ...gBase.f2, gstRatePct: 12, gstBasis: "" },
+  }),
+  researchInputKey({
+    ...gBase,
+    f2: { ...gBase.f2, gstRatePct: 5, gstBasis: "" },
+  }),
+  "G2 a person's GST edit (gstBasis blank): the key CHANGES"
+);
+assert.equal(
+  researchInputKey({ ...gBase, f2: { ...gBase.f2, mrpInr: 249 } }),
+  g1Key,
+  "G3 derived MRP changes (mrpOverride false): UNCHANGED"
+);
+assert.notEqual(
+  researchInputKey({
+    ...gBase,
+    f2: { ...gBase.f2, mrpOverride: true, mrpInr: 199 },
+  }),
+  researchInputKey({
+    ...gBase,
+    f2: { ...gBase.f2, mrpOverride: true, mrpInr: 249 },
+  }),
+  "G3 the person turns on and edits the MRP override: CHANGES"
+);
+const g4AiFlip = {
+  ...gBase,
+  f4: {
+    ...gBase.f4,
+    techShiftRisk: {
+      ...gBase.f4.techShiftRisk,
+      aiSourced: true,
+      overallRisk: "High",
+      dimensions: Object.fromEntries(
+        TECH_SHIFT_DIMENSIONS.map((k) => [k, { risk: "High", reason: "AI flipped this risk" }])
+      ),
+    },
+  },
+};
+assert.equal(researchInputKey(g4AiFlip), g1Key, "G4 an AI-suggested Filter 4 risk or reason flips: UNCHANGED");
+const dim0 = TECH_SHIFT_DIMENSIONS[0];
+assert.notEqual(
+  researchInputKey({
+    ...gBase,
+    f4: {
+      ...gBase.f4,
+      userInputs: {
+        ...gBase.f4.userInputs,
+        [dim0]: { rating: "Medium", pov: "My view on the risk" },
+      },
+    },
+  }),
+  g1Key,
+  "G4 the person's rating or view changes: CHANGES"
+);
+assert.notEqual(
+  researchInputKey({
+    ...gBase,
+    f4: {
+      ...gBase.f4,
+      f4MitigationResponses: { ...gBase.f4.f4MitigationResponses, [dim0]: "We reformulate the core." },
+    },
+  }),
+  g1Key,
+  "G4 the person's mitigation response changes: CHANGES"
+);
+
 assert.doesNotMatch(form, /AI analysis/);
 assert.match(form, /How the 10% volume-loss rule is met/);
 assert.match(form, /data-f4-block="web-check"/);
@@ -292,7 +395,7 @@ assert.equal(f4Item.status, "done");
 assert.doesNotMatch(f4Item.text, /Still open/);
 assert.match(
   displayCopy(`Clear the open Filter 4 dimension "Functional core stability" with a mitigation response`, f4Doc),
-  /Screen again to update the score/i
+  /Filter 4 ratings are entered|checked when you Submit/i
 );
 assert.match(
   displayCopy(`Functional core stability: cleared.`, f4Doc),

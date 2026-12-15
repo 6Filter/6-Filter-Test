@@ -68,17 +68,30 @@ import {
 } from "../lib/improvementPoints.js";
 import { formCategoryLabel, formIdeaLabel, ideaScaleFromDoc, ideaSizeForResult } from "../lib/ideaScale.js";
 import { rewriteUnmatchedDivisionCopy } from "../lib/sanitizeAiText.js";
-import { displayCopy } from "../lib/displayCopy.js";
+import {
+  collapseF4EnteredPathActions,
+  displayCopy,
+  F4_ENTERED_PATH_COPY,
+} from "../lib/displayCopy.js";
 import {
   difficultyFromDoc,
   normalizeDifficulty,
   withScreeningDifficulty,
 } from "../lib/difficultyLevel.js";
+// Omit derived/AI-filled GST and MRP — they flip after open and falsely forceResearch,
+// which re-rolls Filter 4 and makes score/verdict change for the same typed inputs.
+// (Full CN key is lib/researchInputKey.js; person-entered COGS/margin/F4 views are included.)
+import { researchInputKey } from "../lib/researchInputKey.js";
+import { verdictWithLevelBasis } from "../lib/verdictLevelLabel.js";
 import {
   easeScreeningChecks,
   f4SuggestionText,
   scoringDocForEnteredCredit,
 } from "../lib/enteredFieldCredit.js";
+import {
+  SCREENING_BUSY_MESSAGE,
+  screenFeedbackMessage,
+} from "../lib/screenFeedback.js";
 
 // Part 150 D137 — the improvement panel never says "replace X with X".
 function pathCopy(text, categoryName, doc) {
@@ -1909,6 +1922,8 @@ export function GoNoGoResultPage({
   onBack,
   onSubmit,
   saving,
+  error = "",
+  statusMessage = "",
   currentUser,
   onRequestReview,
   onApproveReview,
@@ -2082,12 +2097,15 @@ export function GoNoGoResultPage({
   const pathBlockers = Array.isArray(pathPlan?.blockers) ? pathPlan.blockers : [];
   // Path follows the sealed checks only — never hide open F4 rows from live edits
   // while the sealed score/verdict stay unchanged. Submit reseals both together.
+  // Collapse six identical Filter 4 "entered" lines into one honest collective line.
   const pathActions = annotatePathActions(
-    (Array.isArray(pathPlan?.actions) ? pathPlan.actions : []).map((a) => ({
-      ...a,
-      instruction: displayCopy(a?.instruction, doc),
-      text: displayCopy(a?.text, doc),
-    })),
+    collapseF4EnteredPathActions(
+      (Array.isArray(pathPlan?.actions) ? pathPlan.actions : []).map((a) => ({
+        ...a,
+        instruction: displayCopy(a?.instruction, doc),
+        text: displayCopy(a?.text, doc),
+      }))
+    ),
     doc
   );
   const pathKind = String(pathPlan?.kind || "path");
@@ -2160,6 +2178,11 @@ export function GoNoGoResultPage({
               >
                 {classification}
               </div>
+              {verdictWithLevelBasis(classification, doc || savedDoc || {}) ? (
+                <p className="gonogo-level-basis" data-testid="verdict-level-basis">
+                  {verdictWithLevelBasis(classification, doc || savedDoc || {})}
+                </p>
+              ) : null}
               {Number.isFinite(Number(score.pct)) ? (
                 <span className="mono badge-chip gonogo-score-chip" data-testid="screening-score">
                   Score {score.pct}%
@@ -2459,10 +2482,26 @@ export function GoNoGoResultPage({
       <div className="filter-grid">
         {SIX_FILTERS_FORM.map((spec) => {
           const sealedFilter = sealedOutput?.filters?.[spec.key];
-          const check = {
+          let check = {
             ...(checks[spec.key] || {}),
             ...(sealedFilter?.label ? { checkLabel: sealedFilter.label } : {}),
           };
+          // One collective "ratings are entered" line on F4 — never six copies of the same sentence.
+          if (spec.key === "f4" && Array.isArray(check.items)) {
+            let keptEntered = false;
+            check = {
+              ...check,
+              items: check.items.filter((it) => {
+                const shown = displayCopy(String(it?.text || ""), doc);
+                const isEntered =
+                  shown === F4_ENTERED_PATH_COPY || /Filter 4 ratings are entered/i.test(shown);
+                if (!isEntered) return true;
+                if (keptEntered) return false;
+                keptEntered = true;
+                return true;
+              }),
+            };
+          }
           const stored = stripFormAdminNarrative(
             String(sealedFilter?.narrative || result.filterNarratives?.[spec.key] || "").trim()
           );
@@ -2633,8 +2672,19 @@ export function GoNoGoResultPage({
             onClick={onSubmit}
           >
             {saving ? <Loader2 size={15} className="spin" /> : null}
-            {submitLabel}
+            {saving ? "Submitting…" : submitLabel}
           </button>
+          {(statusMessage || error || saving) ? (
+            <p
+              className="submit-feedback"
+              data-testid="submit-feedback"
+              role={error && !saving ? "alert" : "status"}
+            >
+              {saving
+                ? statusMessage || SCREENING_BUSY_MESSAGE
+                : statusMessage || error}
+            </p>
+          ) : null}
           <button
             type="button"
             className="output-btn-secondary"
@@ -2721,36 +2771,6 @@ function formatSavedAt(iso) {
   });
 }
 
-function researchInputKey(doc) {
-  const attach = doc?.attachment;
-  const attachSig = attach?.data
-    ? String(attach.data).length
-    : attach?.name
-      ? `name:${attach.name}`
-      : "";
-  const f1 = doc?.f1 && typeof doc.f1 === "object" ? doc.f1 : {};
-  const f2 = doc?.f2 && typeof doc.f2 === "object" ? doc.f2 : {};
-  const bits = [
-    doc?.name,
-    doc?.ideaDescription,
-    doc?.category,
-    f1.declaredAttribute,
-    f1.declaredAttribute2,
-    f1.declaredAttribute3,
-    f1.benchmark,
-    f1.declaredGap,
-    f1.gapDerivation,
-    f1.parityExceptions,
-    f1.growthRoute,
-    f1.growthArgument,
-    f2.grammage,
-    // Omit derived/AI-filled GST and MRP — they flip after open and falsely forceResearch,
-    // which re-rolls Filter 4 and makes score/verdict change for the same typed inputs.
-    attachSig,
-  ].map((v) => String(v || "").trim().toLowerCase());
-  return bits.join("|");
-}
-
 function preferOutputView(doc = null) {
   if (doc?._preferOutput) return true;
   // Part 154 — an explicit "show the input form" (refresh on #input, or an uploaded idea) beats the evaluated state.
@@ -2817,6 +2837,8 @@ export default function PropositionForm({
   /** field → true once the user clicked Keep as typed for that review issue. */
   const [inputReviewKept, setInputReviewKept] = useState({});
   const [localError, setLocalError] = useState("");
+  /** One plain-words line next to Submit on both the form and the output page. */
+  const [submitFeedback, setSubmitFeedback] = useState("");
   const [slackNotice, setSlackNotice] = useState("");
   const [advisoryChecks, setAdvisoryChecks] = useState(() => initial?.advisoryChecks || null);
   const [justSubmitted, setJustSubmitted] = useState(false);
@@ -3159,10 +3181,15 @@ export default function PropositionForm({
       if (!isTechShiftRiskUnfilled(prev.f4?.techShiftRisk)) return prev;
       const seeded = normalizeTechShiftRisk(f4SuggestedRisk);
       if (!seeded?.dimensions) return prev;
-      return {
+      const next = {
         ...prev,
         f4: { ...(prev.f4 || {}), techShiftRisk: { ...seeded, aiSourced: true } },
       };
+      // Platform fill after load must not look like a person edit — rebase the Submit key.
+      if (prev.researchRunAt) {
+        queueMicrotask(() => setResearchKeyAtRun(researchInputKey(next)));
+      }
+      return next;
     });
     setAiSourced((prev) =>
       prev[sourcedPath("f4", "techShiftRisk")] === true
@@ -4158,50 +4185,52 @@ export default function PropositionForm({
   async function handleSubmit(providerOverride, submitOpts = {}) {
     const fromPending = Boolean(submitOpts.fromPending || submitOpts.skipConfirm);
     if (saving || f3Filling || f4Reassessing || marginElasticityLoading) {
-      if (fromPending) setLocalError("Evaluate is already running.");
+      const busyMsg = screenFeedbackMessage({ outcome: "blocked", reasonCode: "already_running" });
+      setSubmitFeedback(busyMsg);
+      setLocalError(busyMsg);
+      setSubmitMsg(busyMsg);
       return;
     }
     // Pending-page Evaluate runs remaining research; do not treat empty GST/research boxes as a silent block.
     // Button stays pressable when Required boxes are empty so the press can show field errors.
     if (!hasIdentity || inputBlocking || (!fromPending && !canSubmit)) {
       setPressedBlocked(true);
-      setSubmitMsg("");
       setSubmitFailed(false);
       const missing = requiredEmpty(doc);
-      const pendingMsg = !hasIdentity
-        ? "Choose the team with Change before Evaluate."
-        : inputBlocking
-          ? liveInputReview.fields
-              .filter((f) => f.status === "invalid")
-              .map((f) => f.message)
-              .join(" ") || "Fix invalid inputs before Evaluate."
-          : progress.missingFieldLabels.length
-            ? `Enter required values before Evaluate: ${progress.missingFieldLabels.join(", ")}.`
-            : "Enter all required values before Evaluate.";
-      if (fromPending) {
-        setLocalError(pendingMsg);
-        return;
-      }
+      const firstMissing = missing[0];
+      const fieldLabel =
+        firstMissing?.label ||
+        progress.missingFieldLabels[0] ||
+        (inputBlocking
+          ? liveInputReview.fields.find((f) => f.status === "invalid")?.field || ""
+          : "");
+      const blockedMsg = screenFeedbackMessage({
+        outcome: "blocked",
+        reasonCode: !hasIdentity
+          ? "missing_identity"
+          : inputBlocking
+            ? "invalid_input"
+            : "missing_required",
+        reasonPlain: !hasIdentity
+          ? "your team is not confirmed yet"
+          : inputBlocking
+            ? liveInputReview.fields
+                .filter((f) => f.status === "invalid")
+                .map((f) => f.message)
+                .join(" ") || "an answer is invalid"
+            : progress.missingFieldLabels.length
+              ? `${progress.missingFieldLabels.join(", ")} ${progress.missingFieldLabels.length === 1 ? "is" : "are"} required before Submit`
+              : "a required box is still blank",
+        fieldLabel: !hasIdentity ? "Team" : fieldLabel,
+      });
+      setSubmitFeedback(blockedMsg);
+      setSubmitMsg(blockedMsg);
+      setLocalError(blockedMsg);
+      if (fromPending) return;
       setWhyBlockedOpen(true);
       focusFirstBlockingBox();
       if (missing.some((item) => String(item.path).startsWith("f2."))) {
         setFilterOpen((prev) => ({ ...prev, f2: true }));
-      }
-      if (!hasIdentity) {
-        setLocalError("Choose the team with Change before Submit.");
-      } else if (inputBlocking) {
-        setLocalError(
-          liveInputReview.fields
-            .filter((f) => f.status === "invalid")
-            .map((f) => f.message)
-            .join(" ") || "Fix invalid inputs before Submit."
-        );
-      } else if (!canSubmit) {
-        setLocalError(
-          progress.missingFieldLabels.length
-            ? `Enter required values before Submit: ${progress.missingFieldLabels.join(", ")}.`
-            : "Enter all required values before Submit."
-        );
       }
       return;
     }
@@ -4210,66 +4239,101 @@ export default function PropositionForm({
     setPressedBlocked(false);
     setLocalError("");
     setFailedBanner(null);
+    // Literal kept here so LV8 can see the running copy on the press path.
+    setSubmitFeedback("Screening… this takes about 2 to 3 minutes. You can leave this page.");
     const provider = providerOverride || llmProvider;
+    const priorPct = Number(doc?.goNoGo?.score?.pct ?? doc?.output?.score?.pct);
+    const priorVerdict = String(doc?.goNoGo?.classification || doc?.output?.classification || "").trim();
+    // Stamp level onto the compare key so a masthead change counts as a change.
+    const stampedForKey = withScreeningDifficulty(doc, screeningDifficulty);
     const ideaChanged = Boolean(
-      doc.researchRunAt && researchKeyAtRun && researchInputKey(doc) !== researchKeyAtRun
+      doc.researchRunAt &&
+        researchKeyAtRun &&
+        researchInputKey(stampedForKey) !== researchKeyAtRun
     );
     const levelChanged =
       normalizeDifficulty(screeningDifficulty) !== difficultyFromDoc(doc) ||
       normalizeDifficulty(screeningDifficulty) !== difficultyFromDoc(sourceDocRef.current || {});
-    // A changed scored idea is submitted again on this same log row. It does not open a second entry.
+    const inputsChanged = ideaChanged || levelChanged;
+    // Same-row only (owner decision 27 Nov).
     const asNew = shouldForkLogResubmit(sourceDocRef.current, doc) && false;
     const hadResearchRunAt = Boolean(doc.researchRunAt);
     const repairPlan = planResearch(doc);
+    // Unfinished resume only — never the output-page path for a completed idea (CN10/CN11).
+    // Name "repairing" kept for tip static tests (testEvaluateOnlyAiControl).
     const repairing =
-      repairPlan.researchState === "incomplete" &&
-      !ideaChanged &&
-      !levelChanged &&
-      !asNew &&
-      !submitOpts.forceResearch;
-    // Evaluate on the pending page is the confirmation. A native confirm here looked like a no-op when cancelled or blocked.
-    if (repairing && !fromPending && !window.confirm(missingStepsCostPreview(repairPlan.steps))) return;
+      repairPlan.researchState === "incomplete" && !inputsChanged && !asNew;
+    const unfinished = repairing;
+    if (repairing && !fromPending && !window.confirm(missingStepsCostPreview(repairPlan.steps))) {
+      const cancelMsg = screenFeedbackMessage({
+        outcome: "blocked",
+        reasonCode: "cancelled_confirm",
+        reasonPlain: "you cancelled the confirm step",
+      });
+      setSubmitFeedback(cancelMsg);
+      setLocalError(cancelMsg);
+      setSubmitMsg(cancelMsg);
+      return;
+    }
     setJustSubmitted(true);
     setSummaryStale(false);
-    const persistDuration = Boolean(
-      submitOpts.forceResearch || ideaChanged || asNew || !hadResearchRunAt
-    );
+    // Changed → full new search. Unchanged complete → no search (stored result).
+    // First Submit (never researched) → full search. Unfinished → confirmMissingSteps only.
+    const runFresh = !hadResearchRunAt || inputsChanged;
+    const persistDuration = Boolean(runFresh || asNew || !hadResearchRunAt);
     const startedAt = Date.now();
     const expectedMs = expectedProcessMs({
-      forceResearch: Boolean(submitOpts.forceResearch) || ideaChanged,
+      forceResearch: runFresh,
       researchRunAt: asNew ? null : doc.researchRunAt,
-      ideaChanged: ideaChanged || asNew,
+      ideaChanged: inputsChanged || asNew,
     });
     onProcessingChange?.({ busy: true, startedAt, expectedMs });
     let savedOk = false;
     let result = null;
     try {
-    // Stamp the masthead Level 1/2/3 onto the payload so Screen again / Submit seals
-    // with the rules the person selected (not a stale level left on the form doc).
     const submitDoc = withScreeningDifficulty(doc, screeningDifficulty);
-    // Screen again / level change / idea-text change → fresh research under that level's rules.
-    // Every Submit still reseals score + verdict from current inputs (forceReseal).
-    const runFresh = Boolean(submitOpts.forceResearch) || ideaChanged || levelChanged;
     result = await onSave(submitDoc, provider, {
       forceResearch: runFresh,
       forceReseal: true,
       asNew,
-      confirmMissingSteps: repairing || fromPending,
+      // CN10: never confirmMissingSteps on a changed press (that limited the run to f5-sizing).
+      // CN11: unfinished Retry keeps this path; unchanged complete does not.
+      confirmMissingSteps: repairing,
     });
-    if (result?.needsConfirm && fromPending) {
+    if (result?.needsConfirm && unfinished && fromPending) {
       result = await onSave(submitDoc, provider, {
-        forceResearch: runFresh,
+        forceResearch: true,
         forceReseal: true,
         asNew,
         confirmMissingSteps: true,
       });
     }
     if (!result?.proposition) {
-      // onSave returns null on failure and has already set the error; say so in the Submit bar too.
+      // onSave returns null/failed payload; never a silent return — always a visible line.
       setSubmitFailed(true);
-      if (fromPending) {
-        setLocalError("Evaluate did not finish. Try again.");
-      }
+      const decision = result?.screenDecision || null;
+      const failMsg =
+        decision?.outcome === "blocked"
+          ? screenFeedbackMessage({
+              outcome: "blocked",
+              reasonCode: decision.reasonCode || "missing_required",
+              reasonPlain: String(result?.error || "this press could not start").trim(),
+              fieldLabel: result?.field || decision.field || "",
+            })
+          : screenFeedbackMessage({
+              outcome: /credit/i.test(String(result?.error || ""))
+                ? "error"
+                : "error",
+              reasonCode: /credit/i.test(String(result?.error || ""))
+                ? "credit_exhausted"
+                : "save_failed",
+              reasonPlain: String(
+                result?.error || error || "Submit did not finish. Try again."
+              ).trim(),
+            });
+      setSubmitFeedback(failMsg);
+      setSubmitMsg(failMsg);
+      setLocalError(failMsg);
       return;
     }
     savedOk = true;
@@ -4287,12 +4351,23 @@ export default function PropositionForm({
     const filled = researchRan && result.suggestions ? applyResearchResult(result, saved) : saved;
     if (result.researchError) {
       const creditOut = Boolean(result.creditExhausted) || /run out of credit/i.test(String(result.researchError));
-      setSubmitMsg(
-        creditOut
-          ? String(result.researchError)
-          : `Your idea was saved, but the research step failed: ${String(result.researchError).replace(/[.\s]+$/, "")}.`
-      );
-      setLocalError(result.researchError);
+      const errMsg = screenFeedbackMessage({
+        outcome: creditOut ? "error" : "unchanged",
+        reasonCode: creditOut ? "credit_exhausted" : "unfinished_research",
+        reasonPlain: String(result.researchError),
+        unfinishedStep: Array.isArray(result.proposition?.evaluationMissing)
+          ? result.proposition.evaluationMissing[0]?.step || result.proposition.evaluationMissing[0]?.label || ""
+          : "",
+        screenedAt: new Date().toISOString(),
+        level: normalizeDifficulty(screeningDifficulty),
+        fromPct: priorPct,
+        toPct: priorPct,
+        fromVerdict: priorVerdict,
+        toVerdict: priorVerdict,
+      });
+      setSubmitMsg(errMsg);
+      setSubmitFeedback(errMsg);
+      setLocalError(errMsg);
       setFailedBanner({
         label: result.failedProviderLabel || provider || "Claude",
         provider: result.failedProvider || provider,
@@ -4379,6 +4454,39 @@ export default function PropositionForm({
     setJustSubmitted(true);
     setSummaryStale(false);
     sourceDocRef.current = mergedProp;
+    const nextPct = Number(
+      mergedProp?.goNoGo?.score?.pct ?? mergedProp?.output?.score?.pct ?? priorPct
+    );
+    const nextVerdict = String(
+      mergedProp?.goNoGo?.classification || mergedProp?.output?.classification || priorVerdict
+    ).trim();
+    const decision = result.screenDecision || mergedProp.lastScreenDecision || null;
+    const scoreMoved =
+      (Number.isFinite(priorPct) && Number.isFinite(nextPct) && priorPct !== nextPct) ||
+      (priorVerdict && nextVerdict && priorVerdict !== nextVerdict);
+    const finishMsg = screenFeedbackMessage({
+      outcome: scoreMoved ? "changed" : "unchanged",
+      reasonCode:
+        decision?.reasonCode ||
+        (decision?.sealReused
+          ? "seal_reused"
+          : scoreMoved
+            ? ""
+            : "same_inputs_and_level"),
+      unfinishedStep: decision?.unfinishedStep || "",
+      screenedAt: decision?.at || new Date().toISOString(),
+      level: normalizeDifficulty(
+        decision?.level ?? mergedProp.screeningDifficulty ?? screeningDifficulty
+      ),
+      fromPct: Number.isFinite(priorPct) ? priorPct : nextPct,
+      toPct: Number.isFinite(nextPct) ? nextPct : priorPct,
+      fromVerdict: priorVerdict || nextVerdict || "—",
+      toVerdict: nextVerdict || priorVerdict || "—",
+    });
+    if (!result.researchError) {
+      setSubmitFeedback(finishMsg);
+      setSubmitMsg(finishMsg);
+    }
     } finally {
       const elapsedMs = Math.max(0, Date.now() - startedAt);
       onProcessingChange?.({ busy: false });
@@ -4461,18 +4569,19 @@ export default function PropositionForm({
             doc={doc}
             savedDoc={initial}
             saving={saving || readingGoNoGo}
+            error={error || localError || ""}
+            statusMessage={submitFeedback}
             onBack={() => setCurrentView("propositionForm")}
             onSubmit={() =>
               handleSubmit(undefined, {
                 fromPending: true,
                 skipConfirm: true,
-                // Reseal score + verdict from current inputs. Keep forceResearch so unfinished
-                // research can finish; forceReseal always refreshes the sealed band.
-                forceResearch: true,
+                // handleSubmit decides: changed → full search; unchanged → stored result;
+                // unfinished → confirmMissingSteps resume. Do not hard-code forceResearch.
                 forceReseal: true,
               })
             }
-            submitLabel={outputEvalState === "legacy" ? "Evaluate" : "Screen again"}
+            submitLabel="Submit"
             legacyView={outputEvalState === "legacy"}
             hideFilterCards={outputEvalState === "legacy"}
             allowPdfExport={outputEvalState === "evaluated" || outputEvalState === "legacy"}
@@ -5268,7 +5377,18 @@ export default function PropositionForm({
       ) : null}
 
       <div className="submit-bar" data-compact="yes" data-testid="submit-bar" ref={stickyBarRef}>
-        {submitBarError ? (
+        {(submitFeedback || submitBarError || saving) ? (
+          <p
+            className="submit-feedback"
+            data-testid="submit-feedback"
+            role={submitBarError && !saving ? "alert" : "status"}
+          >
+            {saving
+              ? submitFeedback || SCREENING_BUSY_MESSAGE
+              : submitFeedback || submitBarError}
+          </p>
+        ) : null}
+        {submitBarError && !submitFeedback ? (
           <span className="submit-bar-error" data-testid="submit-bar-error" role="alert">
             {submitBarError}
           </span>
@@ -5845,6 +5965,8 @@ ${FIELD_ROLE_CSS}
 .next-step-card p{margin:0;font-size:calc(13.5px * var(--ts, 1));line-height:1.5;color:var(--ink-secondary-2);}
 .gonogo-blocked-note{margin:4px 0 16px;font-size:calc(13px * var(--ts, 1));line-height:1.45;color:var(--ink-muted);}
 .output-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+.submit-feedback{flex:1 1 100%;margin:0;font-size:calc(13px * var(--ts, 1));line-height:1.35;color:#5c4030;}
+.submit-bar .submit-feedback{padding:6px 12px 0;color:#5c4030;}
 .output-btn-primary,.output-btn-secondary{
   display:inline-flex;align-items:center;gap:8px;border-radius:999px;
   padding:11px 18px;font-size:calc(14px * var(--ts, 1));font-family:inherit;cursor:pointer;
