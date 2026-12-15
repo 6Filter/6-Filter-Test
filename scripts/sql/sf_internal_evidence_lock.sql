@@ -137,6 +137,10 @@ BEGIN
   -- Login role may SET ROLE to seed during npm run seed:internal-evidence only.
   EXECUTE format('GRANT %I TO %I', 'sf_internal_seed', app_role);
 
+  -- PG15+: new owner must have CREATE on the schema or ALTER ... OWNER TO fails
+  -- with "permission denied for schema public".
+  GRANT USAGE, CREATE ON SCHEMA public TO sf_internal_seed;
+
   ALTER TABLE sf_internal_evidence OWNER TO sf_internal_seed;
   ALTER TABLE sf_internal_catalogue OWNER TO sf_internal_seed;
   ALTER TABLE sf_internal_evidence_version OWNER TO sf_internal_seed;
