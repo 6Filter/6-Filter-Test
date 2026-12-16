@@ -5,10 +5,36 @@ import {
   mintIdeaFileLinks,
   hasStoredInputs,
   viewerKey,
+  handleIdeaFileRequest,
 } from "../lib/ideaFileAccess.js";
 import { buildSkillDownload, propositionSlug, fileDate } from "../lib/skillIdeaDownloads.js";
+import { buildLogsPayload } from "../lib/skillLogsView.js";
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || "test-secret-for-idea-files-xxxxxx";
+
+function mockRes() {
+  const out = { statusCode: 0, headers: {}, body: null, json: null };
+  return {
+    out,
+    setHeader(k, v) {
+      out.headers[k] = v;
+    },
+    end(b) {
+      out.body = b;
+    },
+  };
+}
+async function hit(url) {
+  const res = mockRes();
+  const jsons = [];
+  const sendJson = (r, status, obj) => {
+    r.statusCode = status;
+    r.out.json = obj;
+    r.end(JSON.stringify(obj));
+  };
+  const handled = await handleIdeaFileRequest({ method: "GET", url }, res, { sendJson });
+  return { handled, status: res.statusCode || res.out.json && (res.out.json.error ? 403 : 200), out: res.out };
+}
 
 assert.equal(propositionSlug("Herbal cooling hair oil!"), "Herbalcoolinghairoil");
 assert.ok(propositionSlug("x".repeat(80)).length <= 40);
@@ -63,5 +89,68 @@ const inn = await buildSkillDownload("inputs", [doc]);
 assert.match(inn.name, /_Input\.pdf$/);
 const emptyIn = await buildSkillDownload("inputs", [{ ...doc, inputs: {} }]);
 assert.equal(emptyIn.body.subarray(0, 4).toString(), "%PDF");
+
+// NO-GO with cutoff banner + old-format (empty inputs) PDFs
+const nogo = {
+  ...doc,
+  ideaId: "sf_nogo",
+  proposition: "Cutoff NOGO",
+  verdict: "NO-GO",
+  total: 28,
+  routedReason: "Hard cutoff: F2 below floor",
+  reportMarkdown: "Cutoff banner case.",
+};
+const nogoPdf = await buildSkillDownload("output", [nogo]);
+assert.equal(nogoPdf.body.subarray(0, 4).toString(), "%PDF");
+assert.match(nogoPdf.name, /_Report\.pdf$/);
+
+// Route: expired / mismatched token → 403 (no names in URL)
+const bad1 = await hit(`/files/idea/sf_abc/output?t=${encodeURIComponent(expired)}`);
+assert.equal(bad1.handled, true);
+assert.equal(bad1.out.json?.error, "Forbidden.");
+const other = signIdeaFileToken({ viewer, ideaId: "sf_other", kind: "output" });
+const bad2 = await hit(`/files/idea/sf_abc/output?t=${encodeURIComponent(other)}`);
+assert.equal(bad2.out.json?.error, "Forbidden.");
+const bad3 = await hit(`/files/idea/sf_abc/input?t=${encodeURIComponent(tok)}`); // kind mismatch
+assert.equal(bad3.out.json?.error, "Forbidden.");
+assert.equal(await handleIdeaFileRequest({ method: "GET", url: "/api/other" }, mockRes(), { sendJson: () => {} }), false);
+
+// Logs payload: 0 / 1 / 20 ideas (presentation fields present)
+const me = { name: "A", canSeeAll: true };
+const empty = buildLogsPayload({ rows: [], me, origin: "o", args: { view: "logs" } });
+assert.equal(empty.ideas.length, 0);
+assert.equal(empty.stats.total, 0);
+const oneRow = {
+  ideaId: "i1",
+  proposition: "One",
+  verdict: "WATCH",
+  total: 57,
+  totalMax: 100,
+  filterScores: [8, 9, 10, 11, 12],
+  submittedBy: "A",
+  submittedTeam: "PC",
+  category: "Hair",
+  division: "Personal Care",
+  recordedAt: "2026-12-16T00:00:00Z",
+  version: 1,
+  hasInput: true,
+  mine: true,
+  trail: [],
+};
+const one = buildLogsPayload({ rows: [oneRow], me, origin: "o", args: { view: "logs" } });
+assert.equal(one.ideas.length, 1);
+assert.equal(one.ideas[0].v, "WATCH");
+assert.ok("files" in one.ideas[0] && "hasInput" in one.ideas[0]);
+const many = Array.from({ length: 20 }, (_, i) => ({
+  ...oneRow,
+  ideaId: "i" + i,
+  proposition: "P" + i,
+  verdict: i % 3 === 0 ? "GO" : i % 3 === 1 ? "WATCH" : "NO-GO",
+  total: 40 + (i % 40),
+}));
+const twenty = buildLogsPayload({ rows: many, me, origin: "o", args: { view: "logs" } });
+assert.equal(twenty.ideas.length, 20);
+assert.equal(twenty.stats.total, 20);
+assert.equal(twenty.stats.go + twenty.stats.watch + twenty.stats.nogo, 20);
 
 console.log("idea file access ok");
