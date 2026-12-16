@@ -101,6 +101,9 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 .sg-more-btn:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:4px}
 .sg-more-btn .ch{display:inline-block;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--mu);transition:transform .15s}
 .sg-more-btn[aria-expanded="true"] .ch{transform:rotate(180deg)}
+.flink{color:var(--ac);font-size:12px;text-decoration:underline;cursor:pointer}
+.flink:hover{filter:brightness(1.1)}
+td.files{white-space:nowrap}
 /*FORM_CSS*/
 </style></head><body>
 <div class="top"><div><h1>6 Filters Test: <span id="ttl">Logs</span></h1><div class="sub" id="who">Loading...</div></div>
@@ -160,6 +163,38 @@ function reportPanel(r){
 function uniq(k){return [...new Set(D.ideas.map(r=>k(r)).filter(Boolean))].sort()}
 function base(){const q=F.q.toLowerCase();return D.ideas.filter(r=>(F.scope==="all"||(F.scope==="mine"&&r.mine))&&(!F.team||r.team===F.team)&&(!F.by||r.by===F.by)&&(!F.year||mon(r.at).slice(0,4)===F.year)&&(!F.month||mon(r.at)===F.month)&&(!F.cat||r.cat===F.cat)&&(!F.band||BK[bi(pc(r))]===F.band)&&(!q||[r.p,r.by,r.team,r.div,r.cat,r.v].join(" ").toLowerCase().includes(q)))}
 function opts(list,cur,all){return '<option value="">'+all+'</option>'+list.map(x=>'<option'+(x===cur?" selected":"")+' value="'+esc(x)+'">'+esc(x)+'</option>').join("")}
+const FN_LOG=["F1 Success and growth","F2 Net margin","F3 Price resilience","F4 Future readiness","F5 Revenue potential"];
+const fmtScore=(t,m)=>{const n=Number(t),mx=Number(m)||100;if(!Number.isFinite(n))return "-/"+mx;const r=Math.round(n*10)/10;return (Math.abs(r-Math.round(r))<1e-9?String(Math.round(r)):String(r))+"/"+mx};
+const dateLab=d=>{if(!d)return"—";const t=new Date(d).getTime();if(isNaN(t))return esc(String(d).slice(0,10));const x=new Date(t+19800000);const mo=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][x.getUTCMonth()];return x.getUTCDate()+" "+mo+" "+x.getUTCFullYear()};
+const verdLab=v=>v==="GO"?'<span class="tag GO">🟢 GO</span>':v==="WATCH"?'<span class="tag WATCH">🟠 WATCH</span>':v==="NO-GO"?'<span class="tag NO-GO">🔴 NO-GO</span>':'<span class="tag">'+esc(v||"")+'</span>';
+function fileCell(r){
+ const f=r.files||{};
+ let bits=[];
+ if(f.input)bits.push('<a class="flink" href="'+esc(f.input)+'" data-a="link" data-u="'+esc(f.input)+'">Input PDF</a>');
+ else if(r.hasInput===false)bits.push('<span class="mu" title="Inputs were not stored for this version">Input not stored</span>');
+ else bits.push('<span class="mu">Input PDF</span>');
+ if(f.output)bits.push('<a class="flink" href="'+esc(f.output)+'" data-a="link" data-u="'+esc(f.output)+'">Output PDF</a>');
+ else bits.push('<span class="mu">Output PDF</span>');
+ return bits.join(" · ");
+}
+function screeningSummary(rows){
+ const n=rows.length;
+ if(!n)return'<div class="sec"><h3>Screening summary</h3><div class="note">No ideas match.</div></div>';
+ let go=0,wa=0,ng=0,sum=0;
+ const fa=[0,0,0,0,0],fc=[0,0,0,0,0];
+ rows.forEach(r=>{if(r.v==="GO")go++;else if(r.v==="WATCH")wa++;else if(r.v==="NO-GO")ng++;sum+=pc(r);(r.fs||[]).forEach((s,i)=>{fa[i]+=Number(s)||0;fc[i]++})});
+ const avg=Math.round((sum/n)*10)/10;
+ const avgs=fa.map((s,i)=>fc[i]?Math.round((s/fc[i])*10)/10:0);
+ const lo=avgs.indexOf(Math.min(...avgs));
+ const fmt=v=>Math.abs(v-Math.round(v))<1e-9?String(Math.round(v)):String(v);
+ return'<div class="sec"><h3>Screening summary</h3>'
+  +'<div class="cards"><div class="card"><b>'+n+'</b><span>Total ideas screened</span></div>'
+  +'<div class="card"><b style="color:var(--go)">'+go+'</b><span>GO</span></div>'
+  +'<div class="card"><b style="color:var(--wa)">'+wa+'</b><span>WATCH</span></div>'
+  +'<div class="card"><b style="color:var(--ng)">'+ng+'</b><span>NO-GO</span></div>'
+  +'<div class="card"><b>'+fmt(avg)+'/100</b><span>Average score</span></div></div>'
+  +'<div class="mu">Most critical gap: <b>'+esc(FN_LOG[lo])+'</b> ('+fmt(avgs[lo])+'/20)</div></div>';
+}
 function logs(){
  const b=base();const c={ALL:b.length,GO:0,WATCH:0,"NO-GO":0,BH:0,RS:0};
  b.forEach(r=>{c[r.v]=(c[r.v]||0)+1;if(r.bh==="awaiting_business_head")c.BH++;if(r.rs>0)c.RS++});
@@ -175,32 +210,29 @@ function logs(){
   +'<div class="bar">'+P.map(([k,l])=>'<button class="pill'+(pill===k?" on":"")+'" data-p="'+k+'">'+l+" "+(c[k]||0)+"</button>").join("")
   +'<button class="btn" data-a="link" data-u="'+esc((D.origin||"")+"/templates/6-filter-test-bulk-template.xlsx")+'">Download bulk template</button></div>';
  if(D.truncated)h+='<div class="note">Showing the latest '+D.shown+' of '+D.matching+' ideas. Ask Claude to narrow it by team, month or verdict.</div>';
- if(!shown.length)return h+'<div class="note">No ideas match.</div>';
- h+='<table><thead><tr><th>Status</th><th>Proposition</th><th class="hide-s">Team</th><th class="hide-s">Created by</th><th>Ghost votes</th><th>Filters</th><th class="hide-s">Submitted</th></tr></thead><tbody>';
+ if(!shown.length)return h+screeningSummary([])+'<div class="note">No ideas match.</div>';
+ h+='<table><thead><tr><th>Date</th><th>Proposition</th><th class="hide-s">Division</th><th>Score</th><th>Verdict</th><th>Files</th></tr></thead><tbody>';
  shown.forEach(r=>{
-  h+='<tr class="row" data-id="'+esc(r.id)+'"><td><span class="tag '+r.v+'">'+r.v+'</span><div class="mu">Score '+pc(r)+'%</div><span class="chip">'+rsText(r)+'</span>'+(r.rs>0?'<span class="chip up">'+esc(chText(r))+'</span>':'')+'</td>'
-   +'<td><b>'+esc(r.p||"Untitled idea")+'</b><div class="mu">'+esc(r.cat)+(r.div?" - "+esc(r.div):"")+'</div></td>'
-   +'<td class="hide-s">'+esc(r.team)+'</td><td class="hide-s">'+esc(r.by)+'<div class="mu">'+bhText(r)+'</div></td>'
-   +'<td class="mu">'+ghostLabel(r.ghost)+'</td>'
-   +'<td><div class="seg" title="'+r.fs.map((s,i)=>"F"+(i+1)+": "+s+"/20").join("  ")+'">'+r.fs.map(s=>'<i class="'+tone(s)+'"></i>').join("")+'</div><div class="mu">'+r.t+" / "+r.m+'</div></td>'
-   +'<td class="hide-s mu">'+esc(String(r.at||"").slice(0,10))+'</td></tr>';
+  h+='<tr class="row" data-id="'+esc(r.id)+'"><td class="mu">'+dateLab(r.at)+'</td>'
+   +'<td><b>'+esc(r.p||"Untitled idea")+'</b><div class="mu">'+esc(r.team)+(r.by?" · "+esc(r.by):"")+(r.ghost?' · '+ghostLabel(r.ghost):"")+'</div></td>'
+   +'<td class="hide-s">'+esc(r.div||r.cat||"")+'</td>'
+   +'<td>'+esc(fmtScore(r.t,r.m))+'</td>'
+   +'<td>'+verdLab(r.v)+'</td>'
+   +'<td class="files">'+fileCell(r)+'</td></tr>';
   if(open===r.id){
-   const u=D.origin+"/api/skill-ideas?id="+encodeURIComponent(r.id)+"&download=";
-   h+='<tr class="det"><td colspan="7"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
-    +(r.fs.length?'<div class="mu">'+r.fs.map((s,i)=>"F"+(i+1)+" "+s+"/20").join("  |  ")+'</div>':'')
+   h+='<tr class="det"><td colspan="6"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
+    +(r.fs&&r.fs.length?'<div class="mu">'+r.fs.map((s,i)=>"F"+(i+1)+" "+s+"/20").join("  |  ")+'</div>':'')
     +(r.esc?'<div class="sec" style="margin-top:8px"><b>'+esc(bhText(r))+'</b><div class="mu">Filter: '+esc(r.esc.f||"ALL")+' - '+esc(r.esc.rs||"")+'</div>'+(r.esc.c?'<div style="margin-top:4px">Business Head comment: '+esc(r.esc.c)+'</div>':"")+'</div>':"")
-    +(r.trail.length>1?'<div style="margin-top:4px"><b>'+esc(chText(r))+'</b><div class="mu">'+esc(r.trail.join("  ->  "))+'</div></div>':'')
+    +(r.trail&&r.trail.length>1?'<div style="margin-top:4px"><b>'+esc(chText(r))+'</b><div class="mu">'+esc(r.trail.join("  ->  "))+'</div></div>':'')
     +'<div class="acts"><button class="btn p" data-a="view" data-id="'+esc(r.id)+'">View report</button>'
     +(r.mine&&r.sv&&r.sv!=="GO"&&!(r.esc&&r.esc.s!=="pending")?'<button class="btn" data-a="esc" data-id="'+esc(r.id)+'">'+(r.esc?"Send to Business Head again":"Escalate to Business Head")+'</button>':"")
     +((D.me&&D.me.canGhost)||r.canGhost?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Ghost Mode</button>':"")
     +(r.mine?'<button class="btn" data-a="resub" data-id="'+esc(r.id)+'">Resubmit</button>':'')
-    +'<button class="btn" data-a="link" data-u="'+esc(u+"output")+'">Output PDF</button>'
-    +'<button class="btn" data-a="link" data-u="'+esc(u+"inputs")+'">Inputs PDF</button>'
-    +'<button class="btn" data-a="link" data-u="'+esc(u+"inputs-xlsx")+'">Inputs Excel</button></div>'
-    +escPanel(r)+ghostPanel(r)+reportPanel(r)+'<div class="mu" style="margin-top:4px">PDF and Excel open in your browser. If asked, sign in to the platform once.</div></td></tr>';
+    +'</div>'
+    +escPanel(r)+ghostPanel(r)+reportPanel(r)+'<div class="mu" style="margin-top:4px">PDFs use a short-lived signed link from the Files column.</div></td></tr>';
   }
  });
- return h+"</tbody></table>";
+ return h+"</tbody></table>"+screeningSummary(shown);
 }
 function bars(list,label){
  if(!list.length)return '<div class="note">Nothing yet.</div>';
@@ -446,7 +478,7 @@ async function goView(v){banner("");
  if(TOKEN){try{const r=await callTool("open_logs_view",{identityToken:TOKEN,view:v,limit:500});if(r.isError){banner(toolErr(r));return}if(adopt(r))return}catch(e){}}
  await say((v==="stats"?"Show my stats.":"Show my logs.")+idNote(),"Asked Claude to show your "+v)}
 document.addEventListener("click",async e=>{
- const t=e.target.closest("button,tr.row");if(!t)return;
+ const t=e.target.closest("button,tr.row,a.flink");if(!t)return;
  if(t.id==="cpshow"){$("cpwrap").style.display="block";t.style.display="none";return size()}
  if(t.id==="cpb"){const x=$("cpt");x.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}try{navigator.clipboard&&navigator.clipboard.writeText(x.value)}catch(_){}$("cpm").textContent=ok?"Copied. Paste it into the chat.":"Press Ctrl+C, then paste it into the chat.";return}
  if(t.id==="tm"){return goMenu()}
@@ -524,7 +556,7 @@ document.addEventListener("click",async e=>{
  if(t.dataset.a==="open"){await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.'+idNote(),"Asked Claude to open the report");return}
  if(t.dataset.a==="resub"){await say("Resubmit my idea "+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+idNote(),"Asked Claude to resubmit this idea");return}
  if(t.dataset.a==="link"){try{await req("ui/open-link",{url:t.dataset.u},4000)}catch(x){window.open(t.dataset.u,"_blank")}return}
- if(t.classList.contains("row")){open=open===t.dataset.id?null:t.dataset.id;render()}
+ if(t.classList.contains("row")){if(e.target.closest("a.flink,td.files"))return;open=open===t.dataset.id?null:t.dataset.id;render()}
 });
 /* ---- MCP Apps host bridge (postMessage JSON-RPC) ---- */
 let nid=1;const pend=new Map();

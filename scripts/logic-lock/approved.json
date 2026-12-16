@@ -25,6 +25,7 @@
     "lib/finishResearchForSeal.js",
     "lib/ghostMode.js",
     "lib/ghostReview.js",
+    "lib/ideaFileAccess.js",
     "lib/ideaImport.js",
     "lib/ideaWorkAnalysis.js",
     "lib/internalEvidence.js",
