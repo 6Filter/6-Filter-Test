@@ -167,7 +167,9 @@ async function openGhostRemoteSuite(raw) {
 
 delete process.env.DATABASE_URL;
 delete process.env.POSTGRES_URL;
+console.log("GHOST_PG_START", { isLocal, allowRemote, schemaPrep: true });
 const suite = isLocal ? await openSuiteDatabase(url) : await openGhostRemoteSuite(url);
+console.log("GHOST_PG_SCHEMA", suite.name);
 process.env.DATABASE_URL = suite.url;
 process.env.PRIMUS_SCHEMA = suite.name;
 process.env.PRIMUS_DATA_DIR = path.join(os.tmpdir(), `primus-ghost-${process.pid}`);
