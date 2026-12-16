@@ -1,11 +1,22 @@
 import assert from "node:assert/strict";
 import { buildLogsPayload, buildHomePayload, LOGS_HTML, LOGS_URI } from "../lib/skillLogsView.js";
-assert.equal(LOGS_URI, "ui://six-filter-test/logs-v29.html");
+assert.equal(LOGS_URI, "ui://six-filter-test/logs-v30.html");
 assert.match(LOGS_HTML, /Stats at a glance/);
 assert.match(LOGS_HTML, /Filter strength · marker is the critical line at 10/);
-assert.match(LOGS_HTML, /More breakdowns/);
+assert.match(LOGS_HTML, /Insights:/);
+assert.doesNotMatch(LOGS_HTML, /More breakdowns/);
+assert.doesNotMatch(LOGS_HTML, /Recommendation:/);
+assert.doesNotMatch(LOGS_HTML, /Top 5 people by ideas screened/);
+assert.doesNotMatch(LOGS_HTML, /Needs rescue/);
+assert.doesNotMatch(LOGS_HTML, /Insights for you/);
+assert.doesNotMatch(LOGS_HTML, /Reality check/);
+assert.doesNotMatch(LOGS_HTML, /The two boxes above use every idea you can see/);
 assert.match(LOGS_HTML, /No ideas yet/);
-assert.match(LOGS_HTML, /sg-gauge-wrap|gaugeSvg/);
+assert.match(LOGS_HTML, /function gaugeSvg/);
+assert.match(LOGS_HTML, /0 0 1/); // SVG arc flags: large-arc=0, sweep=1 (upper semicircle)
+assert.match(LOGS_HTML, /arc\(0,40/);
+assert.match(LOGS_HTML, /arc\(40,60/);
+assert.match(LOGS_HTML, /arc\(60,100/);
 assert.match(LOGS_HTML, /Screening summary/);
 assert.match(LOGS_HTML, /Most critical gap/);
 assert.match(LOGS_HTML, /Input PDF/);
