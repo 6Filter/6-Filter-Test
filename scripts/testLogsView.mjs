@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { buildLogsPayload, buildHomePayload } from "../lib/skillLogsView.js";
+import { buildLogsPayload, buildHomePayload, LOGS_HTML, LOGS_URI } from "../lib/skillLogsView.js";
+assert.equal(LOGS_URI, "ui://six-filter-test/logs-v28.html");
+assert.match(LOGS_HTML, /Stats at a glance/);
+assert.match(LOGS_HTML, /Filter strength · marker is the critical line at 10/);
+assert.match(LOGS_HTML, /More breakdowns/);
+assert.match(LOGS_HTML, /No ideas yet/);
+assert.match(LOGS_HTML, /sg-gauge-wrap|gaugeSvg/);
 const R = (email, name, team, role, boss) => [email, { email, name, team, orgRole: role, reportsToEmail: boss || null }];
 const roster = new Map([
   R("bh@x.com", "Bhavna BH", "PC", "Business Head"), R("tl@x.com", "Tara Lead", "PC", "Team Lead", "bh@x.com"),
@@ -36,4 +42,15 @@ const loop = new Map([R("l1@x.com", "L1", "PC", "M", "l2@x.com"), R("l2@x.com", 
 p = buildLogsPayload({ rows: [idea("l1@x.com", "L1", "PC", "GO", 65)], me: { canSeeAll: true }, origin: "o", roster: loop, viewerEmail: "x" });
 assert.equal(sum(p.stats.hierarchy), 1);
 assert.equal(buildHomePayload({ me: null }).view, "verify"); assert.equal(buildHomePayload({ me: { name: "A" } }).view, "menu");
+// Stats object: empty / one / twenty ideas — totals match payload
+const empty = buildLogsPayload({ rows: [], me: { name: "A", canSeeAll: true }, origin: "o", args: { view: "stats" }, roster, viewerEmail: "x" });
+assert.equal(empty.stats.total, 0); assert.equal(empty.stats.go, 0); assert.equal(empty.stats.avgScore, 0);
+const one = buildLogsPayload({ rows: [idea("a@x.com", "Asha", "PC", "GO", 62)], me: { name: "A", canSeeAll: true }, origin: "o", args: { view: "stats" }, roster, viewerEmail: "x" });
+assert.equal(one.stats.total, 1); assert.equal(one.stats.go, 1); assert.equal(one.stats.avgScore, 62); assert.equal(one.stats.filterAvg.length, 5);
+const many = [];
+for (let i = 0; i < 20; i++) many.push(idea("a@x.com", "Asha", "PC", i % 3 === 0 ? "GO" : i % 3 === 1 ? "WATCH" : "NO-GO", 40 + (i % 50)));
+const twenty = buildLogsPayload({ rows: many, me: { name: "A", canSeeAll: true }, origin: "o", args: { view: "stats" }, roster, viewerEmail: "x" });
+assert.equal(twenty.stats.total, 20);
+assert.equal(twenty.stats.go + twenty.stats.watch + twenty.stats.nogo, 20);
+assert.equal(twenty.stats.goRate, Math.round((twenty.stats.go / 20) * 100));
 console.log("logs view ok");

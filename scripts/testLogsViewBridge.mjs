@@ -70,9 +70,15 @@ const text = (pg) => pg.evaluate(() => document.body.innerText);
   await pg.click('[data-p="GO"]'); await wait(pg, 150);
   assert.equal((await pg.$$("tr.row")).length, 2, "verdict pill");
   await pg.click("#ts"); await wait(pg, 500);
+  assert.match(await text(pg), /Stats at a glance/);
+  assert.match(await text(pg), /Average score/);
+  assert.match(await text(pg), /Filter strength/);
+  assert.match(await text(pg), /More breakdowns/);
+  await pg.click("#smore"); await wait(pg, 200);
   assert.match(await text(pg), /Score distribution/);
   await pg.selectOption("#syear", "2026"); await wait(pg, 150);
-  assert.match(await text(pg), /Ideas screened/);
+  assert.match(await text(pg), /ideas screened/i);
+  assert.match(await text(pg), /Score distribution/);
   await pg.selectOption("#smonth", "2026-12"); await wait(pg, 150);
   await pg.click('[data-sv="G"]'); await wait(pg, 150);
   await pg.selectOption("#steam", "CC"); await wait(pg, 150); // nothing matches: must not break
