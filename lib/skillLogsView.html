@@ -122,22 +122,29 @@ const bhText=r=>{const e=r.esc;if(e){const d=String(e.da||"").slice(0,10);return
 let ESC=null,VIEW=null,GHOST=null;
 function ghostLabel(g){
  if(!g)return "—";
- if(g.status==="pending")return 'pending'+(g.noResponse!=null?' <span class="mu">'+g.noResponse+' no response</span>':"");
+ if(g.status==="pending")return '<span class="mu">pending</span>'+(g.noResponse!=null?' <span class="mu">'+g.noResponse+' no response</span>':"");
  return "👍 "+(g.go||0)+" · 👎 "+(g.nogo||0)+(g.noResponse?' <span class="mu">'+g.noResponse+' no response</span>':"");
+}
+function ghostCount(){
+ const typed=(GHOST.emails||"").split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean);
+ const set=new Set([...(GHOST.selected||[]),...typed.map(s=>s.toLowerCase())]);
+ return Math.min(10,set.size);
 }
 function ghostPanel(r){
  if(!GHOST||GHOST.id!==r.id)return"";
- let h='<div class="sec" style="margin-top:8px"><h3>Ghost Mode</h3>';
+ let h='<div class="sec" style="margin-top:8px"><h3>Share anonymously</h3>';
  if(GHOST.busy)return h+'<div class="mu">'+esc(GHOST.msg||"Working...")+'</div></div>';
  if(GHOST.done)return h+'<div>'+esc(GHOST.done)+'</div><div class="acts"><button class="btn" id="ghx">Close</button></div></div>';
  if(GHOST.err)return h+'<div style="color:var(--ng)">'+esc(GHOST.err)+'</div><div class="acts"><button class="btn" id="ghx">Close</button></div></div>';
- h+='<div class="mu">Share anonymously with other Business Heads for an advisory GO or NO-GO. Votes never change score or verdict.</div>'
+ h+='<div class="mu">Share with colleagues for an advisory GO or NO-GO. Votes never change score or verdict. Max 10 emails.</div>'
   +'<div style="color:#8a5a00;margin:4px 0">Brand or product names can reveal the team.</div>'
-  +'<div style="max-height:180px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:6px;margin:6px 0">'
-  +(GHOST.recipients||[]).map(x=>'<label style="display:flex;gap:6px;align-items:center;padding:3px 0"><input type="checkbox" data-gh="'+esc(x.email)+'"'+(GHOST.selected&&GHOST.selected.includes(x.email)?" checked":"")+'> '+esc(x.name||x.email)+(x.team?" · "+esc(x.team):"")+'</label>').join("")
-  +((GHOST.recipients||[]).length?"":'<div class="mu">No other Business Heads available.</div>')
-  +'</div><div class="mu" style="color:var(--ng)">'+esc(GHOST.msg||"")+'</div>'
-  +'<div class="acts"><button class="btn p" id="ghgo">Send ('+((GHOST.selected||[]).length)+'/10)</button><button class="btn" id="ghx">Cancel</button></div></div>';
+  +'<label class="mu" for="ghemails">Colleague emails (comma or line separated)</label>'
+  +'<textarea id="ghemails" style="width:100%;min-height:72px;margin:4px 0;font:12px ui-monospace,Consolas,monospace;background:var(--in);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:6px 8px" placeholder="name@cavinkare.com">'+esc(GHOST.emails||"")+'</textarea>'
+  +((GHOST.recipients||[]).length?'<div class="mu" style="margin-top:4px">Suggestions</div><div style="max-height:120px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:6px;margin:4px 0">'
+   +(GHOST.recipients||[]).map(x=>'<label style="display:flex;gap:6px;align-items:center;padding:3px 0"><input type="checkbox" data-gh="'+esc(x.email)+'"'+(GHOST.selected&&GHOST.selected.includes(x.email)?" checked":"")+'> '+esc(x.name||x.email)+(x.team?" · "+esc(x.team):"")+'</label>').join("")
+   +'</div>':"")
+  +'<div class="mu" style="color:var(--ng)">'+esc(GHOST.msg||"")+'</div>'
+  +'<div class="acts"><button class="btn p" id="ghgo">Send ('+ghostCount()+'/10)</button><button class="btn" id="ghx">Cancel</button></div></div>';
  return h}
 function escPanel(r){
  if(!ESC||ESC.id!==r.id)return"";
@@ -207,22 +214,25 @@ function logs(){
   +'<button class="btn" data-a="link" data-u="'+esc((D.origin||"")+"/templates/6-filter-test-bulk-template.xlsx")+'">Download bulk template</button></div>';
  if(D.truncated)h+='<div class="note">Showing the latest '+D.shown+' of '+D.matching+' ideas. Ask Claude to narrow it by team, month or verdict.</div>';
  if(!shown.length)return h+screeningSummary([])+'<div class="note">No ideas match.</div>';
- h+='<table><thead><tr><th>Date</th><th>Proposition</th><th class="hide-s">Division</th><th>Score</th><th>Verdict</th><th>Files</th></tr></thead><tbody>';
+ h+='<table><thead><tr><th>Date</th><th>Proposition</th><th class="hide-s">Division</th><th>Score</th><th>Verdict</th><th>Ghost votes</th><th>Files</th><th></th></tr></thead><tbody>';
  shown.forEach(r=>{
+  const canShare=(D.me&&(D.me.canGhost||D.me.verified))||r.canGhost;
   h+='<tr class="row" data-id="'+esc(r.id)+'"><td class="mu">'+dateLab(r.at)+'</td>'
-   +'<td><b>'+esc(r.p||"Untitled idea")+'</b><div class="mu">'+esc(r.team)+(r.by?" · "+esc(r.by):"")+(r.ghost?' · '+ghostLabel(r.ghost):"")+'</div></td>'
+   +'<td><b>'+esc(r.p||"Untitled idea")+'</b><div class="mu">'+esc(r.team)+(r.by?" · "+esc(r.by):"")+'</div></td>'
    +'<td class="hide-s">'+esc(r.div||r.cat||"")+'</td>'
    +'<td>'+esc(fmtScore(r.t,r.m))+'</td>'
    +'<td>'+verdLab(r.v)+'</td>'
-   +'<td class="files">'+fileCell(r)+'</td></tr>';
+   +'<td class="mu">'+ghostLabel(r.ghost)+'</td>'
+   +'<td class="files">'+fileCell(r)+'</td>'
+   +'<td>'+(canShare?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")+'</td></tr>';
   if(open===r.id){
-   h+='<tr class="det"><td colspan="6"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
+   h+='<tr class="det"><td colspan="8"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
     +(r.fs&&r.fs.length?'<div class="mu">'+r.fs.map((s,i)=>"F"+(i+1)+" "+s+"/20").join("  |  ")+'</div>':'')
     +(r.esc?'<div class="sec" style="margin-top:8px"><b>'+esc(bhText(r))+'</b><div class="mu">Filter: '+esc(r.esc.f||"ALL")+' - '+esc(r.esc.rs||"")+'</div>'+(r.esc.c?'<div style="margin-top:4px">Business Head comment: '+esc(r.esc.c)+'</div>':"")+'</div>':"")
     +(r.trail&&r.trail.length>1?'<div style="margin-top:4px"><b>'+esc(chText(r))+'</b><div class="mu">'+esc(r.trail.join("  ->  "))+'</div></div>':'')
     +'<div class="acts"><button class="btn p" data-a="view" data-id="'+esc(r.id)+'">View report</button>'
     +(r.mine&&r.sv&&r.sv!=="GO"&&!(r.esc&&r.esc.s!=="pending")?'<button class="btn" data-a="esc" data-id="'+esc(r.id)+'">'+(r.esc?"Send to Business Head again":"Escalate to Business Head")+'</button>':"")
-    +((D.me&&D.me.canGhost)||r.canGhost?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Ghost Mode</button>':"")
+    +(canShare?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")
     +(r.mine?'<button class="btn" data-a="resub" data-id="'+esc(r.id)+'">Resubmit</button>':'')
     +'</div>'
     +escPanel(r)+ghostPanel(r)+reportPanel(r)+'<div class="mu" style="margin-top:4px">PDFs use a short-lived signed link from the Files column.</div></td></tr>';
@@ -368,7 +378,7 @@ function render(){
  if(keep&&$("q")){const q=$("q");q.focus();q.setSelectionRange(q.value.length,q.value.length)}
  size();
 }
-document.addEventListener("input",e=>{if(e.target.id==="esr"&&ESC)ESC.reason=e.target.value;if(e.target.id==="q"){F.q=e.target.value;render()}if(e.target.id==="em")V.email=e.target.value.trim()});
+document.addEventListener("input",e=>{if(e.target.id==="esr"&&ESC)ESC.reason=e.target.value;if(e.target.id==="ghemails"&&GHOST){GHOST.emails=e.target.value;const b=$("ghgo");if(b)b.textContent="Send ("+ghostCount()+"/10)"}if(e.target.id==="q"){F.q=e.target.value;render()}if(e.target.id==="em")V.email=e.target.value.trim()});
 document.addEventListener("change",e=>{const id=e.target.id;if(id==="esf"&&ESC){ESC.filter=e.target.value;return}if(e.target.dataset&&e.target.dataset.gh&&GHOST){const em=e.target.dataset.gh;const set=new Set(GHOST.selected||[]);if(e.target.checked){if(set.size<10)set.add(em)}else set.delete(em);GHOST.selected=[...set];return render()}if(id==="steam"){S.team=e.target.value;return render()}if(id==="syear"){S.year=e.target.value;S.month="";S.per="all";return render()}if(id==="smonth"){S.month=e.target.value;S.per="all";return render()}if(id==="year"){F.year=e.target.value;if(F.month&&F.year&&F.month.slice(0,4)!==F.year)F.month="";return render()}if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}});
 function adopt(r){const d=r&&r.structuredContent;if(d){take({structuredContent:d});return true}return false}
 async function goMenu(){banner("");
@@ -438,20 +448,25 @@ document.addEventListener("click",async e=>{
    ESC={id,done:"Sent on Slack to "+to.join(", ")+". When they click Approve or Reject, the decision shows here in the Logs."+((j.failed||[]).length?" Could not reach: "+j.failed.map(x=>x.name||x.email).join(", ")+".":"")};return render()}
   catch(e){ESC={id,err:"Could not send: "+(e&&e.message||"try again")};return render()}}
  if(t.dataset.a==="ghost"){
-  GHOST={id:t.dataset.id,busy:true,msg:"Loading Business Heads..."};render();
-  try{const r=await callTool("ghost_list_recipients",{identityToken:TOKEN,ideaId:t.dataset.id});
-   if(r.isError){GHOST={id:t.dataset.id,err:toolErr(r)};return render()}
-   const j=toolJson(r)||{};GHOST={id:t.dataset.id,recipients:j.recipients||[],selected:[],msg:""};return render()}
-  catch(e){GHOST=null;render();await say("List Ghost Mode recipients for idea "+t.dataset.id+"."+idNote(),"Asked Claude for Ghost Mode recipients");return}}
+  open=t.dataset.id;
+  GHOST={id:t.dataset.id,emails:"",recipients:[],selected:[],msg:""};render();
+  if(TOKEN){try{const r=await callTool("ghost_list_recipients",{identityToken:TOKEN,ideaId:t.dataset.id});
+   if(!r.isError&&GHOST&&GHOST.id===t.dataset.id){const j=toolJson(r)||{};GHOST.recipients=j.recipients||[];render()}}catch(_){}}
+  return}
  if(t.id==="ghx"){GHOST=null;return render()}
  if(t.id==="ghgo"){
-  const selected=(GHOST.selected||[]).slice(0,10);if(!selected.length){GHOST.msg="Choose at least one Business Head.";return render()}
-  const id=GHOST.id;GHOST={id,busy:true,msg:"Sending anonymous Ghost Mode share..."};render();
+  const typed=(GHOST.emails||"").split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean);
+  const selected=[...new Set([...(GHOST.selected||[]),...typed])].slice(0,10);
+  if(!selected.length){GHOST.msg="Type at least one colleague email.";return render()}
+  const id=GHOST.id;const emails=GHOST.emails||"";const recipients=GHOST.recipients||[];const sel=GHOST.selected||[];
+  GHOST={id,emails,recipients,selected:sel,busy:true,msg:"Sending anonymous Ghost Mode share..."};render();
   try{const r=await callTool("ghost_share_idea",{identityToken:TOKEN,ideaId:id,recipientEmails:selected});
-   if(r.isError){GHOST={id,err:toolErr(r)};return render()}
-   const j=toolJson(r)||{};const idea=D.ideas.find(x=>x.id===id);if(idea)idea.ghost={status:"pending",go:0,nogo:0,noResponse:selected.length};
-   GHOST={id,done:(j.note||"Shared.")+((j.failed||[]).length?" Could not reach: "+j.failed.map(x=>x.email).join(", ")+".":"")};return render()}
-  catch(e){GHOST={id,err:"Could not send: "+(e&&e.message||"try again")};return render()}}
+   if(r.isError){GHOST={id,emails,recipients,selected:sel,err:toolErr(r)};return render()}
+   const j=toolJson(r)||{};const idea=D.ideas.find(x=>x.id===id);if(idea)idea.ghost={status:"pending",go:0,nogo:0,noResponse:(j.sent||[]).length};
+   const skip=(j.skipped||[]).map(x=>x.email+" ("+x.reason+")").join(", ");
+   const fail=(j.failed||[]).map(x=>x.email).join(", ");
+   GHOST={id,done:(j.note||"Shared.")+(skip?" Skipped: "+skip+".":"")+(fail?" Could not reach: "+fail+".":"")};return render()}
+  catch(e){GHOST={id,emails,recipients,selected:sel,err:"Could not send: "+(e&&e.message||"try again")};return render()}}
  if(t.dataset.a==="open"){await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.'+idNote(),"Asked Claude to open the report");return}
  if(t.dataset.a==="resub"){await say("Resubmit my idea "+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+idNote(),"Asked Claude to resubmit this idea");return}
  if(t.dataset.a==="link"){try{await req("ui/open-link",{url:t.dataset.u},4000)}catch(x){window.open(t.dataset.u,"_blank")}return}

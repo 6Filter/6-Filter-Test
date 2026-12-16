@@ -17,17 +17,32 @@ const {
   serializeOwnerResults,
   serializeSenderResults,
   assertReceiverClean,
+  parseGhostRecipientEmails,
+  ghostDomainAllowed,
   GHOST_BANNED_RECEIVER_KEYS,
   GHOST_MIN_COMMENT,
+  GHOST_DM_TEXT,
+  GHOST_MAX_SHARES_PER_DAY,
 } = await import("../lib/ghostMode.js");
 const { INPUT_FORM_URI } = await import("../lib/skillInputForm.js");
 const { LOGS_URI } = await import("../lib/skillLogsView.js");
 
-assert.equal(INPUT_FORM_URI, "ui://six-filter-test/input-form-v30.html");
-assert.equal(LOGS_URI, "ui://six-filter-test/logs-v30.html");
+assert.equal(INPUT_FORM_URI, "ui://six-filter-test/input-form-v31.html");
+assert.equal(LOGS_URI, "ui://six-filter-test/logs-v31.html");
 assert.ok(GHOST_BANNED_RECEIVER_KEYS.includes("sender_email"));
 assert.ok(GHOST_BANNED_RECEIVER_KEYS.includes("submitterName"));
 assert.equal(GHOST_MIN_COMMENT, 10);
+assert.deepEqual(parseGhostRecipientEmails("a@cavinkare.com, b@cavinkare.com\nc@cavinkare.com"), [
+  "a@cavinkare.com",
+  "b@cavinkare.com",
+  "c@cavinkare.com",
+]);
+process.env.MCP_ALLOWED_DOMAINS = "cavinkare.com";
+assert.equal(ghostDomainAllowed("ok@cavinkare.com"), true);
+assert.equal(ghostDomainAllowed("bad@evil.com"), false);
+assert.equal(ghostDomainAllowed("ok@mail.cavinkare.com"), false); // exact domain only
+assert.match(GHOST_DM_TEXT, /anonymous GO or NO-GO/);
+assert.equal(GHOST_MAX_SHARES_PER_DAY, 5);
 
 const idea = {
   proposition: "Herbal cooling hair oil",
@@ -62,6 +77,7 @@ const receiverReq = serializeReceiverRequest(
   receiverIdea
 );
 assertReceiverClean(receiverReq, "serializeReceiverRequest");
+assert.match(receiverReq.footer, /other reviewers/);
 assert.match(receiverReq.footer, /Admins can see it/);
 
 const openOwner = serializeOwnerResults({ status: "OPEN" }, [{ vote: "GO", comment: "enough text here" }], [
@@ -177,14 +193,19 @@ process.env.REQUIRE_AUTH = "true";
 process.env.SESSION_SECRET ||= "ghost-test-secret-ghost-test-secret";
 process.env.PUBLIC_BASE_URL = "https://example.test";
 process.env.SLACK_BOT_TOKEN = "xoxb-test-token";
+process.env.MCP_ALLOWED_DOMAINS = "t.test,cavinkare.com";
 
 // --- Postgres integration (isolated PRIMUS_SCHEMA; never drops public tables) ---
 const dmLog = [];
+const slackMissing = new Set();
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (u, opts = {}) => {
   const s = String(u || "");
   if (s.includes("users.lookupByEmail")) {
-    const email = new URL(s).searchParams.get("email") || "";
+    const email = (new URL(s).searchParams.get("email") || "").toLowerCase();
+    if (slackMissing.has(email) || email.endsWith("@noslack.t.test")) {
+      return { ok: true, json: async () => ({ ok: false, error: "users_not_found" }) };
+    }
     return {
       ok: true,
       json: async () => ({ ok: true, user: { id: "U" + createHash("sha1").update(email).digest("hex").slice(0, 8) } }),
@@ -282,19 +303,48 @@ const submitted = await run(users.owner, "submit_idea", payload());
 assert.ok(submitted.ideaId);
 await ensureGhostSchema();
 
-// 1. Non-BH / non-Admin cannot share or list recipients
-await rejects(ghostListRecipients(users.owner, submitted.ideaId), /Business Head|Admin/i);
-await rejects(ghostListRecipients(users.peer, submitted.ideaId), /Business Head|Admin/i);
-await rejects(ghostShareIdea(users.peer, submitted.ideaId, ["bh2@t.test"]), /Business Head|Admin/i);
-await rejects(run(users.peer, "ghost_list_recipients", { ideaId: submitted.ideaId }), /Business Head|Admin|Verify/i);
+// Other team's idea — peer cannot see → 403
+const otherIdea = await run(users.admin, "submit_idea", {
+  ...payload({ proposition: "Other division serum" }),
+});
+// Admin owns otherIdea; re-tag team so R&D peer cannot see it
+await query(`UPDATE sf_idea SET team = 'CIA', owner_email = 'admin@t.test', effective_owner_email = 'admin@t.test' WHERE id = $1`, [
+  otherIdea.ideaId,
+]);
 
-// 5. Recipient list excludes caller and submitter
+// 1. Normal user can share an idea they can see; cannot share one they cannot (403)
+await ghostListRecipients(users.owner, submitted.ideaId);
+await rejects(ghostShareIdea(users.peer, otherIdea.ideaId, ["bh2@t.test"]), /not allowed to see|403/i);
+await rejects(ghostListRecipients(users.peer, otherIdea.ideaId), /not allowed to see/i);
+
+// Non-org / non-Slack skipped; all invalid → error, no request
+slackMissing.add("missing@t.test");
+const beforeReq = (await query(`SELECT COUNT(*)::int AS n FROM sf_ghost_request`))[0].n;
+const skipShare = await ghostShareIdea(users.owner, submitted.ideaId, [
+  "friend@gmail.com",
+  "missing@t.test",
+  "bh2@t.test",
+]);
+assert.ok(skipShare.requestId);
+assert.ok(skipShare.skipped.some((s) => s.email === "friend@gmail.com" && s.reason === "not_in_org"));
+assert.ok(skipShare.skipped.some((s) => s.email === "missing@t.test" && s.reason === "not_on_slack"));
+assert.ok(skipShare.sent.some((s) => s.email === "bh2@t.test"));
+await rejects(
+  ghostShareIdea(users.owner, submitted.ideaId, ["nobody@gmail.com", "missing@t.test"]),
+  /No valid recipients/i
+);
+assert.equal((await query(`SELECT COUNT(*)::int AS n FROM sf_ghost_request`))[0].n, beforeReq + 1);
+
+// Sender / submitter excluded
+await rejects(ghostShareIdea(users.owner, submitted.ideaId, ["owner@t.test"]), /yourself or the idea's submitter/i);
+await rejects(ghostShareIdea(users.bh, submitted.ideaId, ["bh@t.test"]), /yourself or the idea's submitter/i);
+
+// Recipient list excludes caller and submitter (optional suggestions; no BH-only filter)
 const listed = await ghostListRecipients(users.bh, submitted.ideaId);
 const emails = listed.recipients.map((r) => r.email);
 assert.ok(!emails.includes("bh@t.test"), "caller excluded");
 assert.ok(!emails.includes("owner@t.test"), "submitter excluded");
-assert.ok(emails.includes("bh2@t.test"));
-assert.ok(emails.includes("bh3@t.test"));
+assert.ok(emails.includes("bh2@t.test") || emails.includes("peer@t.test") || emails.includes("bh3@t.test"));
 
 const listedAdmin = await ghostListRecipients(users.admin, submitted.ideaId);
 assert.ok(!listedAdmin.recipients.map((r) => r.email).includes("owner@t.test"));
@@ -303,12 +353,12 @@ assert.ok(!listedAdmin.recipients.map((r) => r.email).includes("owner@t.test"));
 dmLog.length = 0;
 const share = await ghostShareIdea(users.bh, submitted.ideaId, ["bh2@t.test", "bh3@t.test"]);
 assert.ok(share.requestId);
-assert.equal(share.sent.length + share.failed.length, 2);
+assert.equal(share.sent.length + (share.failed || []).length, 2);
 
 // Slack DM must not name sender / submitter / team
 const dmBlob = JSON.stringify(dmLog);
 assert.doesNotMatch(dmBlob, /bh@t\.test|owner@t\.test|Owner Ow|Head He|\bR&D\b/i);
-assert.match(dmBlob, /Ghost Mode review/i);
+assert.match(dmBlob, /anonymous GO or NO-GO/i);
 assert.doesNotMatch(dmBlob, /sender|submitter/i);
 
 const recRows = await query(`SELECT * FROM sf_ghost_recipient WHERE request_id = $1 ORDER BY recipient_email`, [
@@ -360,7 +410,7 @@ const handled = await handleGhostReview(
 assert.equal(handled, true);
 assert.equal(resGet.out.statusCode, 200);
 assert.match(resGet.out.body, /Ghost Mode review/);
-assert.match(resGet.out.body, /Your identity is hidden from other Business Heads/);
+assert.match(resGet.out.body, /Your identity is hidden from other reviewers/);
 assert.doesNotMatch(resGet.out.body, /owner@t\.test|bh@t\.test|Owner Ow|Head He|sender_email/i);
 assert.doesNotMatch(resGet.out.body, /<title>[^<]*(Owner|Head He|R&amp;D|bh@)/i);
 
@@ -475,11 +525,25 @@ assert.ok(actions.includes("ghost_view"));
 assert.ok(actions.includes("ghost_vote"));
 assert.ok(actions.includes("ghost_close"));
 
-// listSkillIdeasForWeb flags
+// listSkillIdeasForWeb flags — any viewer who can see the idea may share
 const bhRows = await listSkillIdeasForWeb(users.bh);
+const ownerRows = await listSkillIdeasForWeb(users.owner);
 const peerRows = await listSkillIdeasForWeb(users.peer);
 assert.equal(bhRows.find((r) => r.ideaId === submitted.ideaId)?.canGhostShare, true);
-assert.ok(!peerRows.find((r) => r.ideaId === submitted.ideaId)?.canGhostShare);
+assert.equal(ownerRows.find((r) => r.ideaId === submitted.ideaId)?.canGhostShare, true);
+assert.ok(!peerRows.find((r) => r.ideaId === submitted.ideaId), "peer cannot see teammate's idea");
+
+// Daily share limit: 6th share in a day refused (count existing shares for this sender)
+const daySender = users.admin;
+const prior = (
+  await query(`SELECT COUNT(*)::int AS n FROM sf_ghost_request WHERE sender_email = $1 AND created_at >= NOW() - INTERVAL '1 day'`, [
+    "admin@t.test",
+  ])
+)[0].n;
+for (let i = prior; i < 5; i++) {
+  await ghostShareIdea(daySender, submitted.ideaId, ["bh2@t.test"]);
+}
+await rejects(ghostShareIdea(daySender, submitted.ideaId, ["bh2@t.test"]), /at most 5 shares per day/i);
 
 console.log("testGhostMode postgres: OK");
 console.log(
