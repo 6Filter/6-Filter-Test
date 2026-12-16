@@ -126,17 +126,57 @@ console.log(
 );
 
 const url = process.env.TEST_DATABASE_URL || "";
-if (process.env.RUN_GHOST_MODE !== "1" || !/@(127\.0\.0\.1|localhost)[:/]/.test(url)) {
-  console.log("SKIP testGhostMode postgres — set RUN_GHOST_MODE=1 and a local TEST_DATABASE_URL");
+const allowRemote = process.env.GHOST_ALLOW_REMOTE_DB === "1" && Boolean(url.trim());
+const isLocal = /@(127\.0\.0\.1|localhost)[:/]/.test(url);
+if (process.env.RUN_GHOST_MODE !== "1" || (!isLocal && !allowRemote)) {
+  console.log(
+    "SKIP testGhostMode postgres — set RUN_GHOST_MODE=1 and a local TEST_DATABASE_URL (or GHOST_ALLOW_REMOTE_DB=1 with suite schema)"
+  );
   process.exit(0);
 }
-process.env.DATABASE_URL = url;
+
+import os from "node:os";
+import pg from "pg";
+import { openSuiteDatabase } from "./pgSuiteDb.mjs";
+
+/** Isolated schema for remote DBs that already hold live/restored rows (openSuiteDatabase refuses those). */
+async function openGhostRemoteSuite(raw) {
+  const name = `primus_suite_${randomBytes(6).toString("hex")}`;
+  if (!/^primus_suite_[a-f0-9]{12}$/.test(name)) throw new Error("bad suite name");
+  const client = new pg.Client({ connectionString: raw });
+  await client.connect();
+  try {
+    await client.query(`CREATE SCHEMA ${name}`);
+  } finally {
+    await client.end();
+  }
+  return {
+    name,
+    url: raw,
+    async drop() {
+      const closer = new pg.Client({ connectionString: raw });
+      await closer.connect();
+      try {
+        await closer.query(`DROP SCHEMA IF EXISTS ${name} CASCADE`);
+      } finally {
+        await closer.end();
+      }
+    },
+  };
+}
+
+delete process.env.DATABASE_URL;
+delete process.env.POSTGRES_URL;
+const suite = isLocal ? await openSuiteDatabase(url) : await openGhostRemoteSuite(url);
+process.env.DATABASE_URL = suite.url;
+process.env.PRIMUS_SCHEMA = suite.name;
+process.env.PRIMUS_DATA_DIR = path.join(os.tmpdir(), `primus-ghost-${process.pid}`);
 process.env.REQUIRE_AUTH = "true";
 process.env.SESSION_SECRET ||= "ghost-test-secret-ghost-test-secret";
 process.env.PUBLIC_BASE_URL = "https://example.test";
 process.env.SLACK_BOT_TOKEN = "xoxb-test-token";
 
-// --- Postgres integration ---
+// --- Postgres integration (isolated PRIMUS_SCHEMA; never drops public tables) ---
 const dmLog = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (u, opts = {}) => {
@@ -159,7 +199,7 @@ globalThis.fetch = async (u, opts = {}) => {
   return { ok: false, json: async () => ({}) };
 };
 
-const { initDb, query } = await import("../lib/db.js");
+const { initDb, query, closeDatabase } = await import("../lib/db.js");
 const { callSkillTool } = await import("../lib/skillScreenings.js");
 const {
   ensureGhostSchema,
@@ -169,9 +209,11 @@ const {
   ghostGetResults,
   ghostForToken,
   closeExpiredGhostRequests,
+  remindGhostNonVoters,
 } = await import("../lib/ghostMode.js");
 const { handleGhostReview } = await import("../lib/ghostReview.js");
 
+try {
 await initDb();
 for (const t of [
   "sf_ghost_vote",
@@ -187,9 +229,9 @@ for (const t of [
 ]) {
   await query(`DROP TABLE IF EXISTS ${t} CASCADE`);
 }
-await query(`DELETE FROM org_roster`);
-await query(`DELETE FROM business_head_teams`);
-await query(`DELETE FROM users WHERE email LIKE '%@t.test'`);
+await query(`DELETE FROM org_roster`).catch(() => {});
+await query(`DELETE FROM business_head_teams`).catch(() => {});
+await query(`DELETE FROM users WHERE email LIKE '%@t.test'`).catch(() => {});
 
 const U = (id, name, role, team) => ({ id, name, email: `${id}@t.test`, role, team });
 const users = {
@@ -389,6 +431,31 @@ await rejects(ghostVote({ token: tokExpired, vote: "GO", comment: "Enough detail
 const closed = await closeExpiredGhostRequests(new Date());
 assert.ok(closed.closed >= 1);
 
+// 12h reminder path: open request older than 12h, non-voter gets reminded_at set
+dmLog.length = 0;
+const share3 = await ghostShareIdea(users.admin, submitted.ideaId, ["bh3@t.test"]);
+await query(`UPDATE sf_ghost_request SET created_at = NOW() - INTERVAL '13 hours' WHERE request_id = $1`, [
+  share3.requestId,
+]);
+const reminded = await remindGhostNonVoters(new Date());
+assert.ok(reminded.reminded >= 1);
+const remRow = (
+  await query(`SELECT reminded_at FROM sf_ghost_recipient WHERE request_id = $1 AND recipient_email = $2`, [
+    share3.requestId,
+    "bh3@t.test",
+  ])
+)[0];
+assert.ok(remRow?.reminded_at, "12h reminder stamps reminded_at");
+
+// Logs column for Admin is counts only (same ghostVotes summary)
+const { listSkillIdeasForWeb } = await import("../lib/skillScreenings.js");
+const adminRows = await listSkillIdeasForWeb(users.admin);
+const ghostCol = adminRows.find((r) => r.ideaId === submitted.ideaId)?.ghostVotes;
+assert.ok(ghostCol);
+assert.equal(Object.prototype.hasOwnProperty.call(ghostCol, "voterName"), false);
+assert.equal(Object.prototype.hasOwnProperty.call(ghostCol, "comments"), false);
+assert.ok(["pending", "closed"].includes(ghostCol.status));
+
 // Audit rows written
 const audits = await query(
   `SELECT action FROM sf_idea_audit WHERE idea_id = $1 AND action LIKE 'ghost_%' ORDER BY created_at`,
@@ -398,13 +465,34 @@ const actions = audits.map((a) => a.action);
 assert.ok(actions.includes("ghost_share"));
 assert.ok(actions.includes("ghost_view"));
 assert.ok(actions.includes("ghost_vote"));
+assert.ok(actions.includes("ghost_close"));
 
 // listSkillIdeasForWeb flags
-const { listSkillIdeasForWeb } = await import("../lib/skillScreenings.js");
 const bhRows = await listSkillIdeasForWeb(users.bh);
 const peerRows = await listSkillIdeasForWeb(users.peer);
 assert.equal(bhRows.find((r) => r.ideaId === submitted.ideaId)?.canGhostShare, true);
 assert.equal(peerRows.find((r) => r.ideaId === submitted.ideaId)?.canGhostShare, false);
 
 console.log("testGhostMode postgres: OK");
-console.log(JSON.stringify({ shareRequestId: share.requestId, auditActions: [...new Set(actions)] }, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      schema: suite.name,
+      shareRequestId: share.requestId,
+      reminder: reminded,
+      closedExpired: closed,
+      adminGhostVotesColumn: ghostCol,
+      auditActions: [...new Set(actions)],
+    },
+    null,
+    2
+  )
+);
+} finally {
+  try {
+    await closeDatabase();
+  } catch {
+    /* ignore */
+  }
+  await suite.drop();
+}
