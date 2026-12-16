@@ -7,8 +7,8 @@ const mk = (n) => ({ proposition: `Herbal cooling hair oil ${n}`, submittedBy: "
   changeLog: [{ version: 2, verdict: "NO-GO", changedFields: [{ field: "COGS", old: "5", new: "4" }], notes: { COGS: "Cheaper supplier" } }],
   inputs: { "Proposition name": "x", "Idea description": "y\n".repeat(50), "Net margin %": "52" }, reportMarkdown: long, scores: {} });
 let t = Date.now();
-const o = await buildSkillDownload("output", [mk(1)]); assert.equal(o.body.subarray(0, 4).toString(), "%PDF"); assert.match(o.name, /output\.pdf$/);
-const i = await buildSkillDownload("inputs", [mk(1)]); assert.equal(i.body.subarray(0, 4).toString(), "%PDF");
+const o = await buildSkillDownload("output", [mk(1)]); assert.equal(o.body.subarray(0, 4).toString(), "%PDF"); assert.match(o.name, /_Report\.pdf$/);
+const i = await buildSkillDownload("inputs", [mk(1)]); assert.equal(i.body.subarray(0, 4).toString(), "%PDF"); assert.match(i.name, /_Input\.pdf$/);
 const x = await buildSkillDownload("inputs-xlsx", [mk(1)]); const wb = XLSX.read(x.body); assert.equal(XLSX.utils.sheet_to_json(wb.Sheets.Inputs, { header: 1 })[1][0], "Proposition name");
 const docs = Array.from({ length: 30 }, (_, n) => mk(n));
 const mo = await buildSkillDownload("month-output", docs, "2026-12"); assert.equal(mo.body.subarray(0, 4).toString(), "%PDF"); assert.match(mo.name, /month-2026-12-output/);
