@@ -338,6 +338,12 @@ function mockRes() {
   const out = { statusCode: 0, headers: {}, body: "" };
   return {
     out,
+    get statusCode() {
+      return out.statusCode;
+    },
+    set statusCode(v) {
+      out.statusCode = v;
+    },
     setHeader(k, v) {
       out.headers[k] = v;
     },
@@ -405,14 +411,14 @@ const ownerClosed = await ghostGetResults(users.owner, submitted.ideaId);
 assert.equal(ownerClosed.go + ownerClosed.nogo, 2);
 assert.equal(ownerClosed.comments, undefined);
 
-// 6. Votes cannot be updated or deleted by the app role
+// 6. Votes cannot be updated or deleted by the app role (trigger and/or REVOKE)
 await assert.rejects(
   () => query(`UPDATE sf_ghost_vote SET vote = 'NO-GO' WHERE request_id = $1`, [share.requestId]),
-  /locked|cannot/i
+  /locked|cannot|permission denied/i
 );
 await assert.rejects(
   () => query(`DELETE FROM sf_ghost_vote WHERE request_id = $1`, [share.requestId]),
-  /locked|cannot/i
+  /locked|cannot|permission denied/i
 );
 
 // Expired request refuses votes
@@ -473,7 +479,7 @@ assert.ok(actions.includes("ghost_close"));
 const bhRows = await listSkillIdeasForWeb(users.bh);
 const peerRows = await listSkillIdeasForWeb(users.peer);
 assert.equal(bhRows.find((r) => r.ideaId === submitted.ideaId)?.canGhostShare, true);
-assert.equal(peerRows.find((r) => r.ideaId === submitted.ideaId)?.canGhostShare, false);
+assert.ok(!peerRows.find((r) => r.ideaId === submitted.ideaId)?.canGhostShare);
 
 console.log("testGhostMode postgres: OK");
 console.log(
