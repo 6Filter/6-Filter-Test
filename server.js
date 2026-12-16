@@ -14,7 +14,9 @@ import { applySecurityHeaders } from "./lib/securityHeaders.js";
 import { installHttpPerformance } from "./lib/httpPerformance.js";
 import { handleMcpHttp } from "./lib/mcpHttp.js";
 import { handleBhReview } from "./lib/bhReview.js";
+import { handleGhostReview } from "./lib/ghostReview.js";
 import { serveBulkTemplate } from "./lib/serveBulkTemplate.js";
+import { startGhostScheduler } from "./lib/ghostMode.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(__dirname, "dist");
@@ -75,6 +77,7 @@ const server = createServer(async (req, res) => {
     // Public template download — no login, before any auth / API / MCP.
     if (await serveBulkTemplate(req, res)) return;
     if (await handleBhReview(req, res)) return;
+    if (await handleGhostReview(req, res)) return;
     if (await handleMcpHttp(req, res)) return;
     const handled = await handleApiRequest(req, res);
     if (handled) return;
@@ -96,6 +99,12 @@ initDb()
         console.log(`[primus] llm providers ${rows.join(" ")}`);
       } catch (e) {
         console.warn(`[primus] provider status log failed: ${e.message}`);
+      }
+      try {
+        startGhostScheduler();
+        console.log("[primus] ghost mode scheduler started (15 min tick)");
+      } catch (e) {
+        console.warn(`[primus] ghost scheduler failed: ${e.message}`);
       }
     });
   })

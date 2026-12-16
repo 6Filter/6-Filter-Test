@@ -4,6 +4,26 @@ import * as XLSX from "xlsx";
 import { CATEGORY_GROUPS, rowCategoryGroup } from "../lib/categoryGroup.js";
 import { SUBMITTER_DEPARTMENTS } from "../lib/propositionFields.js";
 
+function ghostVotesLabel(g) {
+  if (!g) return "—";
+  if (g.status === "pending") {
+    return (
+      <span className="log-ghost-votes" title="Ghost Mode review is open">
+        pending
+        {g.noResponse != null ? <span className="log-ghost-muted"> · {g.noResponse} no response</span> : null}
+      </span>
+    );
+  }
+  return (
+    <span className="log-ghost-votes" title="Advisory Ghost Mode votes — never change score or verdict">
+      <span aria-label={`${g.go || 0} GO`}>👍 {g.go || 0}</span>
+      {" · "}
+      <span aria-label={`${g.nogo || 0} NO-GO`}>👎 {g.nogo || 0}</span>
+      {g.noResponse ? <span className="log-ghost-muted"> · {g.noResponse} no response</span> : null}
+    </span>
+  );
+}
+
 const monthOf = (iso) => (iso ? String(iso).slice(0, 7) : "");
 const monthLabel = (k) => {
   const [y, m] = String(k).split("-");
@@ -53,6 +73,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const [busy, setBusy] = useState("");
   const [confirm, setConfirm] = useState(null);
   const [typed, setTyped] = useState("");
+  const [ghost, setGhost] = useState(null); // { ideaId, recipients, selected, busy, msg, err }
 
   const load = () => {
     setError("");
@@ -64,6 +85,10 @@ export default function SkillIdeasLog({ currentUser = null }) {
   useEffect(load, []);
 
   const isAdmin = String(currentUser?.role || "").trim() === "ADMIN" || (rows || []).some((r) => r.canDelete);
+  const canGhost = (rows || []).some((r) => r.canGhostShare) ||
+    String(currentUser?.role || "").trim() === "ADMIN" ||
+    String(currentUser?.orgRole || "").toUpperCase() === "BUSINESS_HEAD" ||
+    String(currentUser?.title || "").trim() === "Business Head";
   const myTeams = [currentUser?.team, currentUser?.rosterTeam].map((t) => String(t || "").trim()).filter(Boolean);
   const people = useMemo(() => [...new Set((rows || []).map((r) => r.submittedBy).filter(Boolean))].sort(), [rows]);
   const months = useMemo(() => [...new Set((rows || []).map((r) => monthOf(r.recordedAt)).filter(Boolean))].sort().reverse(), [rows]);
@@ -153,7 +178,71 @@ export default function SkillIdeasLog({ currentUser = null }) {
     }
   };
 
-  const anyBusy = Boolean(busy);
+  const openGhost = async (r) => {
+    setGhost({ ideaId: r.ideaId, proposition: r.proposition, recipients: [], selected: [], busy: true, msg: "", err: "" });
+    try {
+      const res = await fetch("/api/skill-ideas", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "ghost_list_recipients", ideaId: r.ideaId }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Could not load recipients.");
+      setGhost({
+        ideaId: r.ideaId,
+        proposition: r.proposition,
+        recipients: j.recipients || [],
+        selected: [],
+        busy: false,
+        msg: "",
+        err: "",
+      });
+    } catch (e) {
+      setGhost(null);
+      setError(e.message || "Could not open Ghost Mode.");
+    }
+  };
+
+  const sendGhost = async () => {
+    if (!ghost?.ideaId || !ghost.selected?.length) return;
+    setGhost((g) => ({ ...g, busy: true, err: "", msg: "" }));
+    try {
+      const res = await fetch("/api/skill-ideas", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "ghost_share",
+          ideaId: ghost.ideaId,
+          recipientEmails: ghost.selected,
+        }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Could not share.");
+      setGhost((g) => ({
+        ...g,
+        busy: false,
+        msg: j.note || "Shared. Recipients were notified when possible.",
+        selected: [],
+      }));
+      load();
+    } catch (e) {
+      setGhost((g) => ({ ...g, busy: false, err: e.message || "Could not share." }));
+    }
+  };
+
+  const toggleGhostRecipient = (email) => {
+    setGhost((g) => {
+      if (!g) return g;
+      const set = new Set(g.selected);
+      if (set.has(email)) set.delete(email);
+      else if (set.size < 10) set.add(email);
+      return { ...g, selected: [...set] };
+    });
+  };
+
+  const anyBusy = Boolean(busy) || Boolean(ghost?.busy);
   const spin = (key, icon) => (busy === key ? <Loader2 size={13} className="spin" /> : icon);
 
   return (
@@ -205,6 +294,51 @@ export default function SkillIdeasLog({ currentUser = null }) {
             <button type="button" className="log-btn" onClick={() => { setConfirm(null); setTyped(""); }}>Cancel</button>
           </div>
         </form>
+      ) : null}
+
+      {ghost ? (
+        <div className="log-delete-all" data-testid="ghost-share-panel">
+          <p className="mono log-stat-kicker">Ghost Mode</p>
+          <h3 className="log-title" style={{ fontSize: 16, margin: "4px 0 8px" }}>
+            Share anonymously — {ghost.proposition || ghost.ideaId}
+          </h3>
+          <p className="log-sub">
+            Choose up to 10 Business Heads for an advisory GO or NO-GO. They will not see who sent this, who submitted the idea, or the team.
+            Votes never change score or verdict.
+          </p>
+          <p className="log-sub" style={{ color: "#8a5a00" }}>
+            Brand or product names can reveal the team.
+          </p>
+          {ghost.busy && !ghost.recipients.length ? (
+            <p><Loader2 size={14} className="spin" /> Loading recipients…</p>
+          ) : (
+            <div className="log-ghost-list" style={{ maxHeight: 220, overflow: "auto", margin: "8px 0", border: "1px solid #d9d2c3", borderRadius: 8, padding: 8 }}>
+              {(ghost.recipients || []).length ? (
+                ghost.recipients.map((r) => (
+                  <label key={r.email} style={{ display: "flex", gap: 8, alignItems: "center", padding: "4px 2px", cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={ghost.selected.includes(r.email)}
+                      disabled={ghost.busy || (!ghost.selected.includes(r.email) && ghost.selected.length >= 10)}
+                      onChange={() => toggleGhostRecipient(r.email)}
+                    />
+                    <span>{r.name || r.email}{r.team ? ` · ${r.team}` : ""}</span>
+                  </label>
+                ))
+              ) : (
+                <p className="log-sub">No other Business Heads are available for this idea.</p>
+              )}
+            </div>
+          )}
+          {ghost.err ? <p style={{ color: "#b3261e" }}>{ghost.err}</p> : null}
+          {ghost.msg ? <p style={{ color: "#1f7a3d" }}>{ghost.msg}</p> : null}
+          <div className="log-delete-all-actions">
+            <button type="button" className="log-btn" disabled={ghost.busy || !ghost.selected.length} onClick={sendGhost}>
+              {ghost.busy ? <Loader2 size={15} className="spin" /> : null} Send ({ghost.selected.length}/10)
+            </button>
+            <button type="button" className="log-btn" disabled={ghost.busy} onClick={() => setGhost(null)}>Close</button>
+          </div>
+        </div>
       ) : null}
 
       <div className="log-toolbar">
@@ -275,7 +409,9 @@ export default function SkillIdeasLog({ currentUser = null }) {
             <thead>
               <tr>
                 <th>Status</th><th>Proposition</th><th>Team</th><th>Created by</th>
-                <th title="Manager review">Mgr review</th><th>Filters</th><th>Submitted</th>
+                <th title="Manager review">Mgr review</th>
+                <th title="Advisory Ghost Mode votes — never change score or verdict">Ghost votes</th>
+                <th>Filters</th><th>Submitted</th>
                 <th className="log-th-actions">Export</th>
               </tr>
             </thead>
@@ -322,6 +458,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
                       )}
                     </td>
                     <td><span className="log-mgr-review">{mgrReview(r)}</span></td>
+                    <td>{ghostVotesLabel(r.ghostVotes)}</td>
                     <td>
                       <div className="log-filters-cell">
                         <div className="log-seg" title={(r.filterScores || []).map((s, i) => `F${i + 1}: ${s}/20`).join("  ")}>
@@ -336,6 +473,18 @@ export default function SkillIdeasLog({ currentUser = null }) {
                     </td>
                     <td className="log-actions-cell">
                       <div className="log-row-actions">
+                        {(canGhost || r.canGhostShare) ? (
+                          <button
+                            type="button"
+                            className="log-export-btn"
+                            data-testid="ghost-mode-btn"
+                            title="Share anonymously with other Business Heads for an advisory GO or NO-GO"
+                            disabled={anyBusy}
+                            onClick={() => openGhost(r)}
+                          >
+                            <span>Ghost Mode</span>
+                          </button>
+                        ) : null}
                         <a className="log-export-btn log-export-btn-output" style={{ textDecoration: "none" }} href={dl(r.ideaId, "output")} download title="Download the Go/No-Go output as a PDF">
                           <FileDown size={13} /><span>Output PDF</span>
                         </a>
