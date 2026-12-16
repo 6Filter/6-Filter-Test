@@ -333,6 +333,26 @@ check("opening the connector address in a browser explains how to add it", visit
 check("a connector probe is asked to sign in", plain.statusCode === 401 && /oauth-protected-resource/.test(String(plain.headers["www-authenticate"] || "")));
 check("Claude's published identity can sign in", discoveredJson.client_id_metadata_document_supported === true && claudeAuth.statusCode === 302 && String(claudeAuth.headers.location || "").startsWith("https://claude.ai/api/mcp/auth_callback"));
 check("a published identity cannot redirect elsewhere", claudeBad.statusCode === 400 && !claudeBad.headers.location);
+const chatgptReg = await http({
+  method: "POST",
+  url: "/mcp/oauth/register",
+  body: { redirect_uris: ["https://chatgpt.com/connector/oauth/{id}", "https://www.chatgpt.com/connector/oauth/{id}"] },
+});
+const chatgptOk = await http({
+  method: "POST",
+  url: "/mcp/oauth/register",
+  body: { redirect_uris: ["https://chatgpt.com/api/mcp/auth_callback"] },
+});
+const chatgptWww = await http({
+  method: "POST",
+  url: "/mcp/oauth/register",
+  body: { redirect_uris: ["https://www.chatgpt.com/api/mcp/auth_callback"] },
+});
+check(
+  "ChatGPT redirect hosts chatgpt.com and www.chatgpt.com are accepted",
+  chatgptOk.statusCode === 201 && chatgptWww.statusCode === 201,
+  `ok=${chatgptOk.statusCode} www=${chatgptWww.statusCode} brace=${chatgptReg.statusCode}`
+);
 const stream = await http({ method: "GET", url: "/mcp", headers: { accept: "text/event-stream" } });
 check("a streaming client keeps the connector response", stream.statusCode === 401);
 const anon = await http({ method: "POST", url: "/mcp", body: { jsonrpc: "2.0", id: 1, method: "initialize" } });
