@@ -71,9 +71,10 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const [month, setMonth] = useState("");
   const [cat, setCat] = useState("");
   const [busy, setBusy] = useState("");
-  const [confirm, setConfirm] = useState(null);
-  const [typed, setTyped] = useState("");
+  const [confirm, setConfirm] = useState(null); // { ids: string[], names: string[] }
+  const [selected, setSelected] = useState(() => new Set());
   const [ghost, setGhost] = useState(null); // { ideaId, recipients, selected, busy, msg, err }
+  const DELETE_REASON = "Deleted from platform Log by admin.";
 
   const load = () => {
     setError("");
@@ -85,6 +86,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
   useEffect(load, []);
 
   const isAdmin = String(currentUser?.role || "").trim() === "ADMIN" || (rows || []).some((r) => r.canDelete);
+  const canBulkDelete = (rows || []).some((r) => r.canDelete);
   const canGhost = (rows || []).some((r) => r.canGhostShare) ||
     String(currentUser?.role || "").trim() === "ADMIN" ||
     String(currentUser?.orgRole || "").toUpperCase() === "BUSINESS_HEAD" ||
@@ -160,22 +162,63 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const monthOutputPdf = () => serverMonth("m-out", "month-output");
   const dl = (id, kind) => `/api/skill-ideas?id=${encodeURIComponent(id)}&download=${kind}`;
 
+  const beginDelete = (ids) => {
+    const uniq = [...new Set((ids || []).filter(Boolean))];
+    if (!uniq.length) return;
+    const names = uniq.map((id) => (rows || []).find((r) => r.ideaId === id)?.proposition || "Untitled idea");
+    setConfirm({ ids: uniq, names });
+  };
+
   const doDelete = async () => {
-    const r = confirm;
-    setBusy(`del-${r.ideaId}`);
+    if (!confirm?.ids?.length) return;
+    const ids = confirm.ids;
+    setBusy(ids.length === 1 ? `del-${ids[0]}` : "del-bulk");
     setError("");
     try {
-      const res = await fetch(`/api/skill-ideas?id=${encodeURIComponent(r.ideaId)}`, { method: "DELETE", credentials: "include" });
+      const res = await fetch("/api/skill-ideas", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          ids.length === 1
+            ? { action: "delete", ideaId: ids[0], reason: DELETE_REASON }
+            : { action: "delete", ideaIds: ids, reason: DELETE_REASON }
+        ),
+      });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || "Could not delete.");
       setConfirm(null);
-      setTyped("");
+      setSelected((prev) => {
+        const next = new Set(prev);
+        ids.forEach((id) => next.delete(id));
+        return next;
+      });
       load();
     } catch (e) {
       setError(e.message);
     } finally {
       setBusy("");
     }
+  };
+
+  const toggleSelect = (id) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllShown = () => {
+    const deletable = shown.filter((r) => r.canDelete).map((r) => r.ideaId);
+    setSelected((prev) => {
+      const allOn = deletable.length && deletable.every((id) => prev.has(id));
+      const next = new Set(prev);
+      if (allOn) deletable.forEach((id) => next.delete(id));
+      else deletable.forEach((id) => next.add(id));
+      return next;
+    });
   };
 
   const openGhost = async (r) => {
@@ -279,21 +322,37 @@ export default function SkillIdeasLog({ currentUser = null }) {
       </div>
 
       {confirm ? (
-        <form className="log-delete-all" onSubmit={(e) => { e.preventDefault(); if (typed === "DELETE") doDelete(); }}>
-          <p className="log-sub">
-            Delete “{confirm.proposition}” ({confirm.submittedBy}, {confirm.submittedTeam})? It disappears from every view. An audit record is kept.
+        <div className="log-delete-all" role="alertdialog" aria-labelledby="skill-del-title" data-testid="skill-delete-confirm">
+          <p id="skill-del-title" className="log-sub" style={{ fontWeight: 600 }}>
+            Do you want to delete?
           </p>
-          <label className="log-lock-label">
-            Confirmation
-            <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} aria-label="Type DELETE" placeholder="Type DELETE" />
-          </label>
+          <p className="log-sub">
+            {confirm.ids.length === 1
+              ? `“${confirm.names[0]}” will be hidden from Logs and Stats. An audit record is kept.`
+              : `Delete ${confirm.ids.length} ideas? They will be hidden from Logs and Stats. An audit record is kept.`}
+          </p>
+          {confirm.ids.length > 1 ? (
+            <ul className="log-sub" style={{ margin: 0, paddingLeft: 18, maxHeight: 120, overflow: "auto" }}>
+              {confirm.names.map((n, i) => (
+                <li key={confirm.ids[i]}>{n}</li>
+              ))}
+            </ul>
+          ) : null}
           <div className="log-delete-all-actions">
-            <button type="submit" className="log-btn log-btn-danger" disabled={typed !== "DELETE" || anyBusy}>
-              {spin(`del-${confirm.ideaId}`, <Trash2 size={15} />)} Delete idea
+            <button
+              type="button"
+              className="log-btn log-btn-danger"
+              disabled={anyBusy}
+              data-testid="skill-delete-yes"
+              onClick={doDelete}
+            >
+              {spin(confirm.ids.length === 1 ? `del-${confirm.ids[0]}` : "del-bulk", <Trash2 size={15} />)} Yes
             </button>
-            <button type="button" className="log-btn" onClick={() => { setConfirm(null); setTyped(""); }}>Cancel</button>
+            <button type="button" className="log-btn" disabled={anyBusy} onClick={() => setConfirm(null)}>
+              No
+            </button>
           </div>
-        </form>
+        </div>
       ) : null}
 
       {ghost ? (
@@ -395,6 +454,20 @@ export default function SkillIdeasLog({ currentUser = null }) {
             <span><i className="tone-review" /> 10–13</span>
             <span><i className="tone-fail" /> Below 10</span>
           </div>
+          {canBulkDelete ? (
+            <div className="log-delete-all-actions" style={{ marginLeft: "auto" }}>
+              <span className="mono log-sort">{selected.size} selected</span>
+              <button
+                type="button"
+                className="log-btn log-btn-danger"
+                disabled={anyBusy || selected.size === 0}
+                data-testid="skill-delete-selected"
+                onClick={() => beginDelete([...selected])}
+              >
+                <Trash2 size={15} /> Delete selected{selected.size ? ` (${selected.size})` : ""}
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -408,6 +481,16 @@ export default function SkillIdeasLog({ currentUser = null }) {
           <table className="log-table" aria-rowcount={shown.length}>
             <thead>
               <tr>
+                {canBulkDelete ? (
+                  <th style={{ width: 36 }}>
+                    <input
+                      type="checkbox"
+                      aria-label="Select all shown ideas"
+                      checked={shown.filter((r) => r.canDelete).length > 0 && shown.filter((r) => r.canDelete).every((r) => selected.has(r.ideaId))}
+                      onChange={toggleSelectAllShown}
+                    />
+                  </th>
+                ) : null}
                 <th>Status</th><th>Proposition</th><th>Team</th><th>Created by</th>
                 <th title="Manager review">Mgr review</th>
                 <th title="Advisory Ghost Mode votes — never change score or verdict">Ghost votes</th>
@@ -422,6 +505,18 @@ export default function SkillIdeasLog({ currentUser = null }) {
                 const group = groupOf(r);
                 return (
                   <tr key={r.ideaId} className="log-tr">
+                    {canBulkDelete ? (
+                      <td>
+                        {r.canDelete ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${r.proposition || "idea"}`}
+                            checked={selected.has(r.ideaId)}
+                            onChange={() => toggleSelect(r.ideaId)}
+                          />
+                        ) : null}
+                      </td>
+                    ) : null}
                     <td>
                       <div className="log-status-cell">
                         <span className={`research-badge log-verdict used tone-${r.verdict}`}>{r.verdict}</span>
@@ -495,7 +590,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
                           <Download size={13} /><span>Inputs Excel</span>
                         </a>
                         {r.canDelete ? (
-                          <button type="button" className="log-del" title="Delete this idea" disabled={anyBusy} onClick={() => { setConfirm(r); setTyped(""); }}>
+                          <button type="button" className="log-del" title="Delete this idea" disabled={anyBusy} onClick={() => beginDelete([r.ideaId])}>
                             <Trash2 size={13} /><span>Delete</span>
                           </button>
                         ) : null}

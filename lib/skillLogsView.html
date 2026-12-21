@@ -19,7 +19,8 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 .chip{display:inline-block;border:1px solid var(--bd);border-radius:999px;padding:0 7px;font-size:11px;color:var(--mu);margin:2px 3px 0 0}
 .chip.up{color:var(--wa);border-color:var(--wa)}.mu{color:var(--mu);font-size:11px}
 .seg{display:flex;gap:2px}.seg i{display:block;width:16px;height:5px;border-radius:3px}.g{background:var(--go)}.y{background:var(--wa)}.r{background:var(--ng)}
-.det td{background:var(--card)}.det .acts{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}.btn{font-size:12px;padding:3px 10px}.btn.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.det td{background:var(--card)}.det .acts{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}.btn{font-size:12px;padding:3px 10px}.btn.p{background:var(--ac);color:#fff;border-color:var(--ac)}.btn.danger{background:var(--ng);color:#fff;border-color:var(--ng)}.btn.danger:disabled{opacity:.45;cursor:not-allowed}
+.delbox{background:var(--card);border:1px solid var(--ng);border-radius:10px;padding:10px 12px;margin:8px 0}.delbox textarea{width:100%;min-height:64px;margin:6px 0;font:inherit;background:var(--in);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:10px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 10px}.card b{font-size:20px;display:block}.card span{color:var(--mu);font-size:11px}
 .sec{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:10px}.sec h3{margin:0 0 6px;font-size:13px}
@@ -110,6 +111,8 @@ td.files{white-space:nowrap}
 <script>
 /*FORM_JS*/
 let D=null,tab="logs",pill="ALL",open=null;const F={q:"",team:"",year:"",month:"",by:"",cat:"",scope:"all",band:""};
+const SEL=new Set();let SHOWDEL=false;let DEL=null; // admin soft-delete confirm {ids,names,reason,busy,msg,mode}
+const canDel=()=>!!(D&&D.me&&D.me.canDelete);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pc=r=>r.m?Math.round(r.t/r.m*100):0;
@@ -212,33 +215,66 @@ function logs(){
   +'<select id="cat">'+opts(uniq(r=>r.cat),F.cat,"All categories")+'</select></div>'
   +'<div class="bar">'+P.map(([k,l])=>'<button class="pill'+(pill===k?" on":"")+'" data-p="'+k+'">'+l+" "+(c[k]||0)+"</button>").join("")
   +'<button class="btn" data-a="link" data-u="'+esc((D.origin||"")+"/templates/6-filter-test-bulk-template.xlsx")+'">Download bulk template</button></div>';
+ if(canDel()){
+  const shownIds=shown.map(r=>r.id);const allOn=shownIds.length&&shownIds.every(id=>SEL.has(id));
+  h+='<div class="bar" style="align-items:center">'
+   +'<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="selall"'+(allOn?" checked":"")+'> Select all shown</label>'
+   +'<span class="mu">'+SEL.size+' selected</span>'
+   +'<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="showdel"'+(SHOWDEL?" checked":"")+'> Show deleted</label>'
+   +'<button class="btn danger" id="bdel"'+(DEL&&DEL.busy||!SEL.size?" disabled":"")+'>Delete selected</button>'
+   +'</div>';
+ }
+ if(DEL)h+=delPanel();
  if(D.truncated)h+='<div class="note">Showing the latest '+D.shown+' of '+D.matching+' ideas. Ask Claude to narrow it by team, month or verdict.</div>';
  if(!shown.length)return h+screeningSummary([])+'<div class="note">No ideas match.</div>';
- h+='<table><thead><tr><th>Date</th><th>Proposition</th><th class="hide-s">Division</th><th>Score</th><th>Verdict</th><th>Ghost votes</th><th>Files</th><th></th></tr></thead><tbody>';
+ const cols=canDel()?9:8;
+ h+='<table><thead><tr>'+(canDel()?'<th></th>':'')+'<th>Date</th><th>Proposition</th><th class="hide-s">Division</th><th>Score</th><th>Verdict</th><th>Ghost votes</th><th>Files</th><th></th></tr></thead><tbody>';
  shown.forEach(r=>{
   const canShare=(D.me&&(D.me.canGhost||D.me.verified))||r.canGhost;
-  h+='<tr class="row" data-id="'+esc(r.id)+'"><td class="mu">'+dateLab(r.at)+'</td>'
-   +'<td><b>'+esc(r.p||"Untitled idea")+'</b><div class="mu">'+esc(r.team)+(r.by?" · "+esc(r.by):"")+'</div></td>'
+  h+='<tr class="row" data-id="'+esc(r.id)+'">'
+   +(canDel()?'<td><input type="checkbox" class="sel" data-id="'+esc(r.id)+'"'+(SEL.has(r.id)?" checked":"")+'></td>':'')
+   +'<td class="mu">'+dateLab(r.at)+'</td>'
+   +'<td><b>'+esc(r.p||"Untitled idea")+'</b>'+(r.deleted?' <span class="tag NO-GO">Deleted</span>':'')+'<div class="mu">'+esc(r.team)+(r.by?" · "+esc(r.by):"")+'</div></td>'
    +'<td class="hide-s">'+esc(r.div||r.cat||"")+'</td>'
    +'<td>'+esc(fmtScore(r.t,r.m))+'</td>'
    +'<td>'+verdLab(r.v)+'</td>'
    +'<td class="mu">'+ghostLabel(r.ghost)+'</td>'
    +'<td class="files">'+fileCell(r)+'</td>'
-   +'<td>'+(canShare?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")+'</td></tr>';
+   +'<td class="acts">'
+   +(canShare&&!r.deleted?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")
+   +(canDel()&&!r.deleted?'<button class="btn danger" data-a="del" data-id="'+esc(r.id)+'">Delete</button>':"")
+   +(canDel()&&r.deleted?'<button class="btn" data-a="restore" data-id="'+esc(r.id)+'">Restore</button>':"")
+   +'</td></tr>';
   if(open===r.id){
-   h+='<tr class="det"><td colspan="8"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
+   h+='<tr class="det"><td colspan="'+cols+'"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
     +(r.fs&&r.fs.length?'<div class="mu">'+r.fs.map((s,i)=>"F"+(i+1)+" "+s+"/20").join("  |  ")+'</div>':'')
     +(r.esc?'<div class="sec" style="margin-top:8px"><b>'+esc(bhText(r))+'</b><div class="mu">Filter: '+esc(r.esc.f||"ALL")+' - '+esc(r.esc.rs||"")+'</div>'+(r.esc.c?'<div style="margin-top:4px">Business Head comment: '+esc(r.esc.c)+'</div>':"")+'</div>':"")
     +(r.trail&&r.trail.length>1?'<div style="margin-top:4px"><b>'+esc(chText(r))+'</b><div class="mu">'+esc(r.trail.join("  ->  "))+'</div></div>':'')
     +'<div class="acts"><button class="btn p" data-a="view" data-id="'+esc(r.id)+'">View report</button>'
-    +(r.mine&&r.sv&&r.sv!=="GO"&&!(r.esc&&r.esc.s!=="pending")?'<button class="btn" data-a="esc" data-id="'+esc(r.id)+'">'+(r.esc?"Send to Business Head again":"Escalate to Business Head")+'</button>':"")
-    +(canShare?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")
-    +(r.mine?'<button class="btn" data-a="resub" data-id="'+esc(r.id)+'">Resubmit</button>':'')
+    +(r.mine&&r.sv&&r.sv!=="GO"&&!(r.esc&&r.esc.s!=="pending")&&!r.deleted?'<button class="btn" data-a="esc" data-id="'+esc(r.id)+'">'+(r.esc?"Send to Business Head again":"Escalate to Business Head")+'</button>':"")
+    +(canShare&&!r.deleted?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")
+    +(r.mine&&!r.deleted?'<button class="btn" data-a="resub" data-id="'+esc(r.id)+'">Resubmit</button>':'')
+    +(canDel()&&!r.deleted?'<button class="btn danger" data-a="del" data-id="'+esc(r.id)+'">Delete idea</button>':"")
+    +(canDel()&&r.deleted?'<button class="btn" data-a="restore" data-id="'+esc(r.id)+'">Restore</button>':"")
     +'</div>'
     +escPanel(r)+ghostPanel(r)+reportPanel(r)+'<div class="mu" style="margin-top:4px">PDFs use a short-lived signed link from the Files column.</div></td></tr>';
   }
  });
  return h+"</tbody></table>"+screeningSummary(shown);
+}
+function delPanel(){
+ if(!DEL)return"";
+ const n=DEL.ids.length;
+ const title=n===1?('Delete idea "'+esc(DEL.names[0]||"Untitled")+'" ('+esc(DEL.ids[0])+')?'):('Delete '+n+' ideas?');
+ const ready=(DEL.reason||"").trim().length>=15&&!DEL.busy;
+ return '<div class="delbox"><b>'+title+'</b>'
+  +'<div class="mu" style="margin:6px 0">This hides the idea from Logs and Stats for everyone. The record and its versions are kept for audit.</div>'
+  +(n>1?'<div class="mu">'+DEL.ids.map((id,i)=>esc((DEL.names[i]||"Untitled")+' ('+id+')')).join('<br>')+'</div>':'')
+  +'<label class="mu" for="delrs">Reason (min 15 characters)</label>'
+  +'<textarea id="delrs" placeholder="Why is this being hidden?">'+esc(DEL.reason||"")+'</textarea>'
+  +(DEL.msg?'<div class="mu" style="color:var(--ng)">'+esc(DEL.msg)+'</div>':'')
+  +'<div class="acts"><button class="btn danger" id="delgo"'+(ready?"":" disabled")+'>'+(DEL.busy?"Deleting…":(n===1?"Delete idea":"Delete "+n+" ideas"))+'</button>'
+  +'<button class="btn" id="delx"'+(DEL.busy?" disabled":"")+'>Cancel</button></div></div>';
 }
 const BN=["Excellent","Good","Average","Bad","Very bad","Pathetic"],BK=["excellent","good","average","bad","verybad","pathetic"];
 const bi=x=>x>80?0:x>=60?1:x>=50?2:x>=30?3:x>=20?4:5; /* labels for this dashboard only, never a verdict */
@@ -378,15 +414,58 @@ function render(){
  if(keep&&$("q")){const q=$("q");q.focus();q.setSelectionRange(q.value.length,q.value.length)}
  size();
 }
-document.addEventListener("input",e=>{if(e.target.id==="esr"&&ESC)ESC.reason=e.target.value;if(e.target.id==="ghemails"&&GHOST){GHOST.emails=e.target.value;const b=$("ghgo");if(b)b.textContent="Send ("+ghostCount()+"/10)"}if(e.target.id==="q"){F.q=e.target.value;render()}if(e.target.id==="em")V.email=e.target.value.trim()});
-document.addEventListener("change",e=>{const id=e.target.id;if(id==="esf"&&ESC){ESC.filter=e.target.value;return}if(e.target.dataset&&e.target.dataset.gh&&GHOST){const em=e.target.dataset.gh;const set=new Set(GHOST.selected||[]);if(e.target.checked){if(set.size<10)set.add(em)}else set.delete(em);GHOST.selected=[...set];return render()}if(id==="steam"){S.team=e.target.value;return render()}if(id==="syear"){S.year=e.target.value;S.month="";S.per="all";return render()}if(id==="smonth"){S.month=e.target.value;S.per="all";return render()}if(id==="year"){F.year=e.target.value;if(F.month&&F.year&&F.month.slice(0,4)!==F.year)F.month="";return render()}if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}});
+document.addEventListener("input",e=>{
+ if(e.target.id==="esr"&&ESC)ESC.reason=e.target.value;
+ if(e.target.id==="ghemails"&&GHOST){GHOST.emails=e.target.value;const b=$("ghgo");if(b)b.textContent="Send ("+ghostCount()+"/10)"}
+ if(e.target.id==="q"){F.q=e.target.value;render()}
+ if(e.target.id==="em")V.email=e.target.value.trim();
+ if(e.target.id==="delrs"&&DEL){DEL.reason=e.target.value;DEL.msg="";const b=$("delgo");if(b){const ready=(DEL.reason||"").trim().length>=15&&!DEL.busy;b.disabled=!ready}}
+});
+document.addEventListener("change",e=>{
+ const id=e.target.id;
+ if(id==="esf"&&ESC){ESC.filter=e.target.value;return}
+ if(e.target.dataset&&e.target.dataset.gh&&GHOST){const em=e.target.dataset.gh;const set=new Set(GHOST.selected||[]);if(e.target.checked){if(set.size<10)set.add(em)}else set.delete(em);GHOST.selected=[...set];return render()}
+ if(e.target.classList&&e.target.classList.contains("sel")){const rid=e.target.dataset.id;if(e.target.checked)SEL.add(rid);else SEL.delete(rid);return render()}
+ if(id==="selall"){const rows=base().filter(r=>pill==="ALL"||(pill==="BH"?r.bh==="awaiting_business_head":pill==="RS"?r.rs>0:r.v===pill));if(e.target.checked)rows.forEach(r=>SEL.add(r.id));else rows.forEach(r=>SEL.delete(r.id));return render()}
+ if(id==="showdel"){SHOWDEL=!!e.target.checked;SEL.clear();DEL=null;return goView(tab==="stats"?"stats":"logs")}
+ if(id==="steam"){S.team=e.target.value;return render()}if(id==="syear"){S.year=e.target.value;S.month="";S.per="all";return render()}if(id==="smonth"){S.month=e.target.value;S.per="all";return render()}if(id==="year"){F.year=e.target.value;if(F.month&&F.year&&F.month.slice(0,4)!==F.year)F.month="";return render()}if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}
+});
 function adopt(r){const d=r&&r.structuredContent;if(d){take({structuredContent:d});return true}return false}
 async function goMenu(){banner("");
  if(TOKEN){try{const r=await callTool("open_home",{identityToken:TOKEN});if(adopt(r))return}catch(e){}}
  await say("Show the menu."+idNote(),"Asked Claude to show the menu")}
 async function goView(v){banner("");
- if(TOKEN){try{const r=await callTool("open_logs_view",{identityToken:TOKEN,view:v,limit:500});if(r.isError){banner(toolErr(r));return}if(adopt(r))return}catch(e){}}
- await say((v==="stats"?"Show my stats.":"Show my logs.")+idNote(),"Asked Claude to show your "+v)}
+ if(TOKEN){try{const r=await callTool("open_logs_view",{identityToken:TOKEN,view:v,limit:500,showDeleted:SHOWDEL&&canDel()});if(r.isError){banner(toolErr(r));return}if(adopt(r))return}catch(e){}}
+ await say((v==="stats"?"Show my stats.":"Show my logs.")+(SHOWDEL&&canDel()?" Include deleted ideas.":"")+idNote(),"Asked Claude to show your "+v)}
+function beginDelete(ids){
+ const uniq=[...new Set(ids||[])].filter(Boolean);
+ if(!uniq.length||!canDel())return;
+ const names=uniq.map(id=>{const r=(D.ideas||[]).find(x=>x.id===id);return(r&&r.p)||"Untitled idea"});
+ DEL={ids:uniq,names,reason:"",busy:false,msg:"",mode:uniq.length>1?"bulk":"one"};
+ render();
+}
+async function runDelete(){
+ if(!DEL||DEL.busy)return;
+ const reason=(DEL.reason||"").trim();
+ if(reason.length<15){DEL.msg="Write a reason of at least 15 characters.";return render()}
+ const ids=DEL.ids.slice();DEL.busy=true;DEL.msg="";render();
+ try{
+  const args=ids.length===1?{identityToken:TOKEN,ideaId:ids[0],reason}:{identityToken:TOKEN,ideaIds:ids,reason};
+  const r=await callTool("delete_idea",args);
+  if(r.isError){DEL.busy=false;DEL.msg=toolErr(r);return render()}
+  ids.forEach(id=>SEL.delete(id));DEL=null;banner("Deleted. Hidden from Logs and Stats; kept for audit.");
+  return goView(tab==="stats"?"stats":"logs");
+ }catch(e){DEL.busy=false;DEL.msg=String(e&&e.message||e);return render()}
+}
+async function runRestore(id){
+ if(!canDel()||!id)return;
+ try{
+  const r=await callTool("restore_idea",{identityToken:TOKEN,ideaId:id,reason:"Restored from Logs"});
+  if(r.isError){banner(toolErr(r));return}
+  banner("Restored.");
+  return goView(tab==="stats"?"stats":"logs");
+ }catch(e){banner(String(e&&e.message||e))}
+}
 document.addEventListener("click",async e=>{
  const t=e.target.closest("button,tr.row,a.flink");if(!t)return;
  if(t.id==="cpshow"){$("cpwrap").style.display="block";t.style.display="none";return size()}
@@ -470,7 +549,12 @@ document.addEventListener("click",async e=>{
  if(t.dataset.a==="open"){await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.'+idNote(),"Asked Claude to open the report");return}
  if(t.dataset.a==="resub"){await say("Resubmit my idea "+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+idNote(),"Asked Claude to resubmit this idea");return}
  if(t.dataset.a==="link"){try{await req("ui/open-link",{url:t.dataset.u},4000)}catch(x){window.open(t.dataset.u,"_blank")}return}
- if(t.classList.contains("row")){if(e.target.closest("a.flink,td.files"))return;open=open===t.dataset.id?null:t.dataset.id;render()}
+ if(t.dataset.a==="del"){e.stopPropagation();beginDelete([t.dataset.id]);return}
+ if(t.dataset.a==="restore"){e.stopPropagation();await runRestore(t.dataset.id);return}
+ if(t.id==="bdel"){beginDelete([...SEL]);return}
+ if(t.id==="delx"){DEL=null;return render()}
+ if(t.id==="delgo"){await runDelete();return}
+ if(t.classList.contains("row")){if(e.target.closest("a.flink,td.files,input,button,.acts"))return;open=open===t.dataset.id?null:t.dataset.id;render()}
 });
 /* ---- MCP Apps host bridge (postMessage JSON-RPC) ---- */
 let nid=1;const pend=new Map();
@@ -505,7 +589,7 @@ function take(p){
  if(d&&d.token)TOKEN=String(d.token);
  if(!d&&p&&p.content){for(const c of p.content){if(c.type==="text"){try{const j=JSON.parse(c.text);if(j&&(j.ideas||j.view))d=j}catch(e){}}}}
  if(d&&(d.view==="verify"||d.view==="menu")){D=d;FORMV=false;render();return}
- if(d&&d.ideas){D=d;FORMV=false;tab=d.view==="stats"?"stats":"logs";if(d.filters&&d.filters.team)F.team=d.filters.team;render()}
+ if(d&&d.ideas){D=d;FORMV=false;tab=d.view==="stats"?"stats":"logs";SHOWDEL=!!d.showDeleted;if(d.filters&&d.filters.team)F.team=d.filters.team;render()}
 }
 window.addEventListener("message",e=>{const m=e.data;if(!m||m.jsonrpc!=="2.0")return;
  if(m.method){

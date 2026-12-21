@@ -13,5 +13,8 @@ assert.match(api, /\[primus\/audit\] delete-all by=Master rows=/);
 assert.match(page, /DELETE ALL/);
 assert.match(page, /Export all/);
 assert.match(page, /onDeleteAll\(phrase\)/);
+assert.match(page, /Do you want to delete\?/);
+assert.match(page, /Delete selected/);
+assert.doesNotMatch(page, /Type DELETE ALL and the row count/);
 
-console.log("PASS delete-all requires the typed phrase and writes an audit line");
+console.log("PASS delete-all Yes/No confirm still sends DELETE ALL phrase; multi-select delete present");

@@ -119,10 +119,12 @@ export default function LogPage({
   onDeleteAll,
   onCleanupUntouched,
   onDeleteRow,
+  onDeleteSelected,
   onOpen,
   deletingAll = false,
   deletingUntouched = false,
   deletingId = "",
+  deletingSelected = false,
   openingId = "",
   canDeleteAll = true,
   canDeleteRow = true,
@@ -144,9 +146,9 @@ export default function LogPage({
   const [exporting, setExporting] = useState(false);
   const [exportingMonthPdf, setExportingMonthPdf] = useState(false);
   const [deleteAllOpen, setDeleteAllOpen] = useState(false);
-  const [deleteAllTyped, setDeleteAllTyped] = useState("");
-  const [exportingId, setExportingId] = useState("");
-  const [exportingPdfId, setExportingPdfId] = useState("");
+  const [deleteSelectedOpen, setDeleteSelectedOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [exportingId, setExportingId] = useState("");  const [exportingPdfId, setExportingPdfId] = useState("");
   const [exportError, setExportError] = useState("");
   const [gateReady, setGateReady] = useState(unlockedDepartmentProp !== undefined);
   const [unlockedDepartmentLocal, setUnlockedDepartmentLocal] = useState(null);
@@ -236,9 +238,30 @@ export default function LogPage({
     loading ||
     deletingAll ||
     deletingUntouched ||
+    deletingSelected ||
     exporting ||
     exportingMonthPdf ||
     Boolean(exportingPdfId);
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const toggleSelectAllFiltered = () => {
+    const ids = filteredRows.map((r) => r.id).filter(Boolean);
+    setSelectedIds((prev) => {
+      const allOn = ids.length && ids.every((id) => prev.has(id));
+      const next = new Set(prev);
+      if (allOn) ids.forEach((id) => next.delete(id));
+      else ids.forEach((id) => next.add(id));
+      return next;
+    });
+  };
+  const selectedFilteredCount = filteredRows.filter((r) => selectedIds.has(r.id)).length;
   const masterView = isMasterUnlock(unlockedDepartment);
   // Part 129 — Log delete is role ADMIN only (Master unlock grants no admin rights).
   const allowDelete =
@@ -673,13 +696,23 @@ export default function LogPage({
               {deletingUntouched ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
               Clean up untouched drafts ({untouchedCount})
             </button>
+            {allowDelete ? (
+              <button
+                type="button"
+                className="log-btn log-btn-danger"
+                onClick={() => setDeleteSelectedOpen(true)}
+                disabled={busy || selectedFilteredCount === 0 || !onDeleteSelected}
+                title={selectedFilteredCount ? `Delete ${selectedFilteredCount} selected ideas` : "Select ideas first"}
+                data-testid="log-delete-selected"
+              >
+                {deletingSelected ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
+                Delete selected{selectedFilteredCount ? ` (${selectedFilteredCount})` : ""}
+              </button>
+            ) : null}
             <button
               type="button"
               className="log-btn log-btn-danger"
-              onClick={() => {
-                setDeleteAllTyped("");
-                setDeleteAllOpen(true);
-              }}
+              onClick={() => setDeleteAllOpen(true)}
               disabled={busy || rows.length === 0 || !canDeleteAll || !allowDelete}
               title={allowDelete ? undefined : "Only ADMIN or Master can delete"}
             >
@@ -689,21 +722,39 @@ export default function LogPage({
           </div>
         </div>
 
-        {deleteAllOpen && (
-          <form
-            className="log-delete-all"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const phrase = `DELETE ALL ${rows.length}`;
-              if (deleteAllTyped !== phrase) return;
-              setDeleteAllOpen(false);
-              setDeleteAllTyped("");
-              onDeleteAll(phrase);
-            }}
-          >
+        {deleteSelectedOpen && (
+          <div className="log-delete-all" role="alertdialog" data-testid="log-delete-selected-confirm">
+            <p style={{ fontWeight: 600 }}>Do you want to delete?</p>
             <p>
-              This removes every idea in the log. Export a copy first, then type{" "}
-              <strong>{`DELETE ALL ${rows.length}`}</strong> to enable delete.
+              Delete {selectedFilteredCount} selected idea{selectedFilteredCount === 1 ? "" : "s"}? This cannot be undone.
+            </p>
+            <div className="log-delete-all-actions">
+              <button
+                type="button"
+                className="log-btn log-btn-danger"
+                disabled={busy || selectedFilteredCount === 0}
+                onClick={() => {
+                  const ids = filteredRows.filter((r) => selectedIds.has(r.id)).map((r) => r.id);
+                  setDeleteSelectedOpen(false);
+                  onDeleteSelected?.(ids);
+                  setSelectedIds(new Set());
+                }}
+              >
+                {deletingSelected ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
+                Yes
+              </button>
+              <button type="button" className="log-btn" disabled={busy} onClick={() => setDeleteSelectedOpen(false)}>
+                No
+              </button>
+            </div>
+          </div>
+        )}
+
+        {deleteAllOpen && (
+          <div className="log-delete-all" role="alertdialog" data-testid="log-delete-all-confirm">
+            <p style={{ fontWeight: 600 }}>Do you want to delete?</p>
+            <p>
+              This removes every idea in the log ({rows.length}). Export a copy first if you need a backup.
             </p>
             <button
               type="button"
@@ -714,37 +765,29 @@ export default function LogPage({
               {exporting && !exportingId ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
               Export all
             </button>
-            <label className="log-lock-label">
-              Confirmation
-              <input
-                value={deleteAllTyped}
-                onChange={(e) => setDeleteAllTyped(e.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-                aria-label="Type DELETE ALL and the row count"
-              />
-            </label>
             <div className="log-delete-all-actions">
               <button
-                type="submit"
+                type="button"
                 className="log-btn log-btn-danger"
-                disabled={deleteAllTyped !== `DELETE ALL ${rows.length}` || deletingAll}
+                disabled={deletingAll}
+                onClick={() => {
+                  const phrase = `DELETE ALL ${rows.length}`;
+                  setDeleteAllOpen(false);
+                  onDeleteAll(phrase);
+                }}
               >
                 {deletingAll ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
-                Delete all
+                Yes
               </button>
               <button
                 type="button"
                 className="log-btn"
-                onClick={() => {
-                  setDeleteAllOpen(false);
-                  setDeleteAllTyped("");
-                }}
+                onClick={() => setDeleteAllOpen(false)}
               >
-                Cancel
+                No
               </button>
             </div>
-          </form>
+          </div>
         )}
 
         <div className="log-toolbar">
@@ -903,6 +946,16 @@ export default function LogPage({
             <table className="log-table" aria-rowcount={filteredRows.length}>
               <thead>
                 <tr>
+                  {allowDelete ? (
+                    <th style={{ width: 36 }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Select all shown ideas"
+                        checked={filteredRows.length > 0 && filteredRows.every((r) => selectedIds.has(r.id))}
+                        onChange={toggleSelectAllFiltered}
+                      />
+                    </th>
+                  ) : null}
                   <th>Status</th>
                   <th>Proposition</th>
                   <th>Scale</th>
@@ -934,6 +987,7 @@ export default function LogPage({
                     Boolean(deletingId) ||
                     Boolean(exportingPdfId) ||
                     deletingAll ||
+                    deletingSelected ||
                     deletingUntouched ||
                     exporting;
                   const evalPill = rowEvaluationPill(h);
@@ -949,6 +1003,17 @@ export default function LogPage({
                   const categoryGroup = rowCategoryGroup(h);
                   return (
                     <tr key={h.id} className="log-tr">
+                      {allowDelete ? (
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${h.name || "idea"}`}
+                            checked={selectedIds.has(h.id)}
+                            onChange={() => toggleSelect(h.id)}
+                            disabled={rowBusy}
+                          />
+                        </td>
+                      ) : null}
                       <td>
                         <button
                           type="button"
