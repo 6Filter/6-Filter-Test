@@ -678,6 +678,7 @@ export default function App() {
   const [escalateError, setEscalateError] = useState("");
   const [deletingId, setDeletingId] = useState(null);
   const [deletingAll, setDeletingAll] = useState(false);
+  const [deletingSelected, setDeletingSelected] = useState(false);
   const [deletingUntouched, setDeletingUntouched] = useState(false);
   const [llmProvider, setLlmProvider] = useState(DEFAULT_LLM_PROVIDER);
   const [outcomeOpenId, setOutcomeOpenId] = useState(null);
@@ -1265,8 +1266,8 @@ export default function App() {
   }
 
   async function confirmDeleteProposition(row, source = "form") {
-    if (!row?.id || deletingId || deletingAll || deletingUntouched) return;
-    const ok = window.confirm("Delete this proposition? This cannot be undone.");
+    if (!row?.id || deletingId || deletingAll || deletingUntouched || deletingSelected) return;
+    const ok = window.confirm("Do you want to delete?");
     if (!ok) return;
     setDeletingId(row.id);
     if (source === "log") setLogError("");
@@ -1288,7 +1289,7 @@ export default function App() {
   }
 
   async function confirmAndDeleteAll(confirmPhrase) {
-    if (deletingAll || deletingId || deletingUntouched) return;
+    if (deletingAll || deletingId || deletingUntouched || deletingSelected) return;
     const count = propositionList.length;
     if (!count) return;
     const expected = `DELETE ALL ${count}`;
@@ -1306,8 +1307,29 @@ export default function App() {
     }
   }
 
+  async function confirmAndDeleteSelected(ids) {
+    const unique = [...new Set((ids || []).filter(Boolean))];
+    if (!unique.length || deletingAll || deletingId || deletingUntouched || deletingSelected) return;
+    setDeletingSelected(true);
+    setLogError("");
+    const gone = new Set();
+    try {
+      for (const id of unique) {
+        await deletePropositionById(id);
+        gone.add(id);
+      }
+      setPropositionList((rows) => rows.filter((r) => !gone.has(r.id)));
+      if (proposition?.id && gone.has(proposition.id)) setProposition(null);
+    } catch (e) {
+      if (gone.size) setPropositionList((rows) => rows.filter((r) => !gone.has(r.id)));
+      setLogError(e.message || "Could not delete selected ideas.");
+    } finally {
+      setDeletingSelected(false);
+    }
+  }
+
   async function confirmAndDeleteUntouchedDrafts() {
-    if (deletingAll || deletingId || deletingUntouched) return;
+    if (deletingAll || deletingId || deletingUntouched || deletingSelected) return;
     const untouchedCount = propositionList.filter((r) => isUntouchedDraft(r)).length;
     if (!untouchedCount) return;
     const ok = window.confirm(
@@ -1845,8 +1867,10 @@ export default function App() {
           onDeleteAll={confirmAndDeleteAll}
           onCleanupUntouched={confirmAndDeleteUntouchedDrafts}
           onDeleteRow={(h) => confirmDeleteProposition(h, "log")}
+          onDeleteSelected={confirmAndDeleteSelected}
           onOpen={(h) => openProposition(h, "log")}
           deletingAll={deletingAll}
+          deletingSelected={deletingSelected}
           deletingUntouched={deletingUntouched}
           deletingId={deletingId}
           openingId={openingId}
