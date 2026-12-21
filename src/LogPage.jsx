@@ -1180,13 +1180,19 @@ export default function LogPage({
                             <button
                               type="button"
                               className="log-del"
-                              aria-label="Delete this idea"
-                              title="Delete this idea"
+                              aria-label={selectedIds.size > 1 && selectedIds.has(h.id) ? `Delete ${selectedIds.size} selected ideas` : "Delete this idea"}
+                              title={selectedIds.size > 1 && selectedIds.has(h.id) ? `Delete ${selectedIds.size} selected ideas` : "Delete this idea"}
                               disabled={rowBusy}
-                              onClick={() => onDeleteRow(h)}
+                              onClick={() => {
+                                if (selectedIds.size > 1 && selectedIds.has(h.id) && onDeleteSelected) {
+                                  setDeleteSelectedOpen(true);
+                                  return;
+                                }
+                                onDeleteRow(h);
+                              }}
                             >
                               {isDeleting ? <Loader2 size={13} className="spin" /> : <Trash2 size={13} />}
-                              <span>Delete</span>
+                              <span>{selectedIds.size > 1 && selectedIds.has(h.id) ? `Delete (${selectedIds.size})` : "Delete"}</span>
                             </button>
                           ) : null}
                         </div>

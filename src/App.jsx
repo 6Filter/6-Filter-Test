@@ -257,6 +257,17 @@ async function deleteAllPropositions(confirmPhrase) {
   return data.deleted;
 }
 
+async function deleteSelectedPropositions(ids) {
+  const res = await apiFetch("/api/propositions/bulk-delete", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Could not delete selected ideas.");
+  return data;
+}
+
 async function deleteUntouchedDrafts() {
   const res = await apiFetch("/api/propositions/cleanup-untouched", { method: "DELETE" });
   const data = await res.json().catch(() => ({}));
@@ -1312,16 +1323,12 @@ export default function App() {
     if (!unique.length || deletingAll || deletingId || deletingUntouched || deletingSelected) return;
     setDeletingSelected(true);
     setLogError("");
-    const gone = new Set();
     try {
-      for (const id of unique) {
-        await deletePropositionById(id);
-        gone.add(id);
-      }
+      const out = await deleteSelectedPropositions(unique);
+      const gone = new Set(Array.isArray(out?.ids) ? out.ids : unique);
       setPropositionList((rows) => rows.filter((r) => !gone.has(r.id)));
       if (proposition?.id && gone.has(proposition.id)) setProposition(null);
     } catch (e) {
-      if (gone.size) setPropositionList((rows) => rows.filter((r) => !gone.has(r.id)));
       setLogError(e.message || "Could not delete selected ideas.");
     } finally {
       setDeletingSelected(false);

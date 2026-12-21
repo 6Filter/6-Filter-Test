@@ -590,8 +590,17 @@ export default function SkillIdeasLog({ currentUser = null }) {
                           <Download size={13} /><span>Inputs Excel</span>
                         </a>
                         {r.canDelete ? (
-                          <button type="button" className="log-del" title="Delete this idea" disabled={anyBusy} onClick={() => beginDelete([r.ideaId])}>
-                            <Trash2 size={13} /><span>Delete</span>
+                          <button
+                            type="button"
+                            className="log-del"
+                            title={selected.size > 1 && selected.has(r.ideaId) ? `Delete ${selected.size} selected ideas` : "Delete this idea"}
+                            disabled={anyBusy}
+                            onClick={() => {
+                              if (selected.size > 1 && selected.has(r.ideaId)) beginDelete([...selected]);
+                              else beginDelete([r.ideaId]);
+                            }}
+                          >
+                            <Trash2 size={13} /><span>{selected.size > 1 && selected.has(r.ideaId) ? `Delete (${selected.size})` : "Delete"}</span>
                           </button>
                         ) : null}
                       </div>
