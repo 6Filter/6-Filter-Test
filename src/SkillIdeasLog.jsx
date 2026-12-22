@@ -74,13 +74,18 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const [confirm, setConfirm] = useState(null); // { ids: string[], names: string[] }
   const [selected, setSelected] = useState(() => new Set());
   const [ghost, setGhost] = useState(null); // { ideaId, recipients, selected, busy, msg, err }
-  const DELETE_REASON = "Deleted from platform Log by admin.";
+  const [toast, setToast] = useState(null); // { count, ids }
+  const [showDeleted, setShowDeleted] = useState(false);
 
-  const load = () => {
+  const load = (deleted = showDeleted) => {
     setError("");
-    fetch("/api/skill-ideas", { credentials: "include" })
+    fetch(`/api/skill-ideas${deleted ? "?includeDeleted=1" : ""}`, { credentials: "include" })
       .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
-      .then(({ ok, j }) => (ok ? setRows(j.ideas || []) : setError(j.error || "Could not load.")))
+      .then(({ ok, j }) => {
+        if (!ok) return setError(j.error || "Could not load.");
+        const ideas = j.ideas || [];
+        setRows(deleted ? ideas.filter((r) => r.deleted) : ideas);
+      })
       .catch(() => setError("Could not load."));
   };
   useEffect(load, []);
@@ -175,25 +180,23 @@ export default function SkillIdeasLog({ currentUser = null }) {
     setBusy(ids.length === 1 ? `del-${ids[0]}` : "del-bulk");
     setError("");
     try {
-      const res = await fetch("/api/skill-ideas", {
+      const res = await fetch("/api/ideas/bulk-delete", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          ids.length === 1
-            ? { action: "delete", ideaId: ids[0], reason: DELETE_REASON }
-            : { action: "delete", ideaIds: ids, reason: DELETE_REASON }
-        ),
+        body: JSON.stringify({ ideaIds: ids }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || "Could not delete.");
+      const gone = new Set(Array.isArray(j.deleted) ? j.deleted : ids);
       setConfirm(null);
       setSelected((prev) => {
         const next = new Set(prev);
-        ids.forEach((id) => next.delete(id));
+        gone.forEach((id) => next.delete(id));
         return next;
       });
-      load();
+      setRows((prev) => (prev || []).filter((r) => !gone.has(r.ideaId)));
+      setToast({ count: gone.size, ids: [...gone] });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -324,20 +327,13 @@ export default function SkillIdeasLog({ currentUser = null }) {
       {confirm ? (
         <div className="log-delete-all" role="alertdialog" aria-labelledby="skill-del-title" data-testid="skill-delete-confirm">
           <p id="skill-del-title" className="log-sub" style={{ fontWeight: 600 }}>
-            Do you want to delete?
+            Do you want to delete these {confirm.ids.length} ideas?
           </p>
-          <p className="log-sub">
-            {confirm.ids.length === 1
-              ? `“${confirm.names[0]}” will be hidden from Logs and Stats. An audit record is kept.`
-              : `Delete ${confirm.ids.length} ideas? They will be hidden from Logs and Stats. An audit record is kept.`}
-          </p>
-          {confirm.ids.length > 1 ? (
-            <ul className="log-sub" style={{ margin: 0, paddingLeft: 18, maxHeight: 120, overflow: "auto" }}>
-              {confirm.names.map((n, i) => (
-                <li key={confirm.ids[i]}>{n}</li>
-              ))}
-            </ul>
-          ) : null}
+          <ul className="log-sub" style={{ margin: 0, paddingLeft: 18, maxHeight: 120, overflow: "auto" }}>
+            {confirm.names.map((n, i) => (
+              <li key={confirm.ids[i]}>{n}</li>
+            ))}
+          </ul>
           <div className="log-delete-all-actions">
             <button
               type="button"
@@ -455,21 +451,66 @@ export default function SkillIdeasLog({ currentUser = null }) {
             <span><i className="tone-fail" /> Below 10</span>
           </div>
           {canBulkDelete ? (
-            <div className="log-delete-all-actions" style={{ marginLeft: "auto" }}>
-              <span className="mono log-sort">{selected.size} selected</span>
-              <button
-                type="button"
-                className="log-btn log-btn-danger"
-                disabled={anyBusy || selected.size === 0}
-                data-testid="skill-delete-selected"
-                onClick={() => beginDelete([...selected])}
-              >
-                <Trash2 size={15} /> Delete selected{selected.size ? ` (${selected.size})` : ""}
-              </button>
-            </div>
+            <label className="log-btn" style={{ marginLeft: "auto", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={showDeleted}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  setShowDeleted(on);
+                  setSelected(new Set());
+                  load(on);
+                }}
+              />
+              Deleted ideas
+            </label>
           ) : null}
         </div>
       </div>
+
+      {canBulkDelete && selected.size > 0 && !showDeleted ? (
+        <div className="log-delete-all" data-testid="skill-select-bar">
+          <p style={{ fontWeight: 600 }}>{selected.size} selected</p>
+          <div className="log-delete-all-actions">
+            <button
+              type="button"
+              className="log-btn log-btn-danger"
+              disabled={anyBusy}
+              data-testid="skill-delete-selected"
+              onClick={() => beginDelete([...selected])}
+            >
+              <Trash2 size={15} /> Delete selected
+            </button>
+            <button type="button" className="log-btn" disabled={anyBusy} onClick={() => setSelected(new Set())}>
+              Clear
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {toast ? (
+        <div className="log-delete-all" role="status" data-testid="skill-delete-toast">
+          <p>
+            Deleted {toast.count} idea{toast.count === 1 ? "" : "s"}.{" "}
+            <button
+              type="button"
+              className="log-btn"
+              onClick={async () => {
+                for (const id of toast.ids) {
+                  await fetch(`/api/ideas/${encodeURIComponent(id)}/restore`, { method: "POST", credentials: "include" });
+                }
+                setToast(null);
+                load(false);
+              }}
+            >
+              Undo
+            </button>
+            <button type="button" className="log-btn" onClick={() => setToast(null)}>
+              Dismiss
+            </button>
+          </p>
+        </div>
+      ) : null}
 
       {error ? <p style={{ color: "#b3261e" }}>{error}</p> : null}
       {rows === null && !error ? <p><Loader2 size={14} className="spin" /> Loading…</p> : null}
@@ -595,12 +636,22 @@ export default function SkillIdeasLog({ currentUser = null }) {
                             className="log-del"
                             title={selected.size > 1 && selected.has(r.ideaId) ? `Delete ${selected.size} selected ideas` : "Delete this idea"}
                             disabled={anyBusy}
-                            onClick={() => {
+                            onClick={async () => {
+                              if (showDeleted || r.deleted) {
+                                const res = await fetch(`/api/ideas/${encodeURIComponent(r.ideaId)}/restore`, {
+                                  method: "POST",
+                                  credentials: "include",
+                                });
+                                const j = await res.json().catch(() => ({}));
+                                if (!res.ok) return setError(j.error || "Could not restore.");
+                                setRows((prev) => (prev || []).filter((row) => row.ideaId !== r.ideaId));
+                                return;
+                              }
                               if (selected.size > 1 && selected.has(r.ideaId)) beginDelete([...selected]);
                               else beginDelete([r.ideaId]);
                             }}
                           >
-                            <Trash2 size={13} /><span>{selected.size > 1 && selected.has(r.ideaId) ? `Delete (${selected.size})` : "Delete"}</span>
+                            <Trash2 size={13} /><span>{showDeleted || r.deleted ? "Restore" : selected.size > 1 && selected.has(r.ideaId) ? `Delete (${selected.size})` : "Delete"}</span>
                           </button>
                         ) : null}
                       </div>
