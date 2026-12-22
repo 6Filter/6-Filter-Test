@@ -24,7 +24,7 @@ await db.initDb();
 
 const admin = await db.createUser({
   name: "Surface Admin",
-  email: "surface.admin@cavinkare.com",
+  email: "tanmay.v@cavinkare.com",
   role: "ADMIN",
   team: "CIA",
 });
@@ -135,6 +135,8 @@ const protectedRoutes = [
   ["POST", "/api/idea-analysis"],
   ["POST", "/api/idea-analysis"],
   ["GET", "/api/ideas"],
+  ["POST", "/api/ideas/bulk-delete"],
+  ["POST", `/api/ideas/${id}/restore`],
   ["GET", "/api/propositions"],
   ["GET", "/api/stats/ideas"],
   ["GET", "/api/propositions/import-template"],
