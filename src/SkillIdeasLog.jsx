@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, FileDown, Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { CATEGORY_GROUPS, rowCategoryGroup } from "../lib/categoryGroup.js";
+import { downloadSelectedLogs } from "./logsBulkDownload.js";
 import { SUBMITTER_DEPARTMENTS } from "../lib/propositionFields.js";
 
 function ghostVotesLabel(g) {
@@ -76,6 +77,8 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const [ghost, setGhost] = useState(null); // { ideaId, recipients, selected, busy, msg, err }
   const [toast, setToast] = useState(null); // { count, ids }
   const [showDeleted, setShowDeleted] = useState(false);
+  const [downloadNote, setDownloadNote] = useState("");
+  const [downloadLink, setDownloadLink] = useState(null);
 
   const load = (deleted = showDeleted) => {
     setError("");
@@ -214,12 +217,12 @@ export default function SkillIdeasLog({ currentUser = null }) {
   };
 
   const toggleSelectAllShown = () => {
-    const deletable = shown.filter((r) => r.canDelete).map((r) => r.ideaId);
+    const ids = shown.map((r) => r.ideaId);
     setSelected((prev) => {
-      const allOn = deletable.length && deletable.every((id) => prev.has(id));
+      const allOn = ids.length && ids.every((id) => prev.has(id));
       const next = new Set(prev);
-      if (allOn) deletable.forEach((id) => next.delete(id));
-      else deletable.forEach((id) => next.add(id));
+      if (allOn) ids.forEach((id) => next.delete(id));
+      else ids.forEach((id) => next.add(id));
       return next;
     });
   };
@@ -468,23 +471,75 @@ export default function SkillIdeasLog({ currentUser = null }) {
         </div>
       </div>
 
-      {canBulkDelete && selected.size > 0 && !showDeleted ? (
+      {selected.size > 0 && !showDeleted ? (
         <div className="log-delete-all" data-testid="skill-select-bar">
           <p style={{ fontWeight: 600 }}>{selected.size} selected</p>
           <div className="log-delete-all-actions">
-            <button
-              type="button"
-              className="log-btn log-btn-danger"
-              disabled={anyBusy}
-              data-testid="skill-delete-selected"
-              onClick={() => beginDelete([...selected])}
-            >
-              <Trash2 size={15} /> Delete selected
-            </button>
+            <span>Download selected</span>
+            {[
+              ["output_pdf", `Output PDFs (${selected.size})`],
+              ["inputs_excel", `Inputs Excel (${selected.size})`],
+              ["input_pdf", `Inputs PDF (${selected.size})`],
+            ].map(([kind, label]) => (
+              <button
+                key={kind}
+                type="button"
+                className="log-btn"
+                disabled={anyBusy}
+                data-testid={`skill-download-${kind}`}
+                onClick={async () => {
+                  const ids = [...selected];
+                  setDownloadLink(null);
+                  setDownloadNote(`Preparing 0 of ${ids.length} files`);
+                  try {
+                    const file = await downloadSelectedLogs(ids, kind, {
+                      onProgress: (row) => setDownloadNote(`Preparing ${row.prepared || 0} of ${row.total || ids.length} files`),
+                    });
+                    setDownloadLink(file);
+                    setDownloadNote("");
+                    const a = document.createElement("a");
+                    a.href = file.url;
+                    a.download = file.filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setSelected(new Set());
+                  } catch (e) {
+                    setDownloadNote(e.message || "Could not download the selected ideas.");
+                  }
+                }}
+              >
+                {label}
+              </button>
+            ))}
+            {canBulkDelete ? (
+              <button
+                type="button"
+                className="log-btn log-btn-danger"
+                disabled={anyBusy}
+                data-testid="skill-delete-selected"
+                onClick={() => beginDelete([...selected])}
+              >
+                <Trash2 size={15} /> Delete selected
+              </button>
+            ) : null}
             <button type="button" className="log-btn" disabled={anyBusy} onClick={() => setSelected(new Set())}>
               Clear
             </button>
           </div>
+        </div>
+      ) : null}
+
+      {downloadNote || downloadLink ? (
+        <div className="log-delete-all" role="status" data-testid="skill-download-toast">
+          <p>
+            {downloadNote || "Download ready."}{" "}
+            {downloadLink ? (
+              <a className="log-btn" href={downloadLink.url} download={downloadLink.filename}>
+                Download zip
+              </a>
+            ) : null}
+          </p>
         </div>
       ) : null}
 
@@ -522,16 +577,14 @@ export default function SkillIdeasLog({ currentUser = null }) {
           <table className="log-table" aria-rowcount={shown.length}>
             <thead>
               <tr>
-                {canBulkDelete ? (
-                  <th style={{ width: 36 }}>
-                    <input
-                      type="checkbox"
-                      aria-label="Select all shown ideas"
-                      checked={shown.filter((r) => r.canDelete).length > 0 && shown.filter((r) => r.canDelete).every((r) => selected.has(r.ideaId))}
-                      onChange={toggleSelectAllShown}
-                    />
-                  </th>
-                ) : null}
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all shown ideas"
+                    checked={shown.length > 0 && shown.every((r) => selected.has(r.ideaId))}
+                    onChange={toggleSelectAllShown}
+                  />
+                </th>
                 <th>Status</th><th>Proposition</th><th>Team</th><th>Created by</th>
                 <th title="Manager review">Mgr review</th>
                 <th title="Advisory Ghost Mode votes — never change score or verdict">Ghost votes</th>
@@ -546,18 +599,14 @@ export default function SkillIdeasLog({ currentUser = null }) {
                 const group = groupOf(r);
                 return (
                   <tr key={r.ideaId} className="log-tr">
-                    {canBulkDelete ? (
-                      <td>
-                        {r.canDelete ? (
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${r.proposition || "idea"}`}
-                            checked={selected.has(r.ideaId)}
-                            onChange={() => toggleSelect(r.ideaId)}
-                          />
-                        ) : null}
-                      </td>
-                    ) : null}
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${r.proposition || "idea"}`}
+                        checked={selected.has(r.ideaId)}
+                        onChange={() => toggleSelect(r.ideaId)}
+                      />
+                    </td>
                     <td>
                       <div className="log-status-cell">
                         <span className={`research-badge log-verdict used tone-${r.verdict}`}>{r.verdict}</span>
