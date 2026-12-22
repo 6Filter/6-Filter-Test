@@ -252,13 +252,12 @@ const delTool = DEL_TOOLS.find((t) => t.name === "delete_idea");
 assert.ok(delTool, "delete_idea in tools/list");
 assert.equal(delTool.annotations.destructiveHint, true);
 assert.ok(DEL_TOOLS.some((t) => t.name === "restore_idea"));
+assert.ok(DEL_TOOLS.some((t) => t.name === "delete_ideas"));
 await rejects(deleteSkillIdeaForWeb(hc, v1.ideaId, WHY), /only the platform admin/i);
 await rejects(deleteSkillIdeaForWeb(ig, v1.ideaId, WHY), /only the platform admin/i);
 await rejects(deleteSkillIdeaForWeb(otherAdmin, v1.ideaId, WHY), /only the platform admin/i);
 await rejects(deleteSkillIdeaForWeb(null, v1.ideaId, WHY), /only the platform admin/i);
 assert.ok((await query(`SELECT COUNT(*)::int n FROM sf_idea_audit WHERE idea_id=$1 AND action='delete_denied'`,[v1.ideaId]))[0].n >= 1, "denied attempt audited");
-await rejects(deleteSkillIdeaForWeb(adminU, v1.ideaId, "too short"), /at least 15/i);
-await rejects(deleteSkillIdeaForWeb(adminU, v1.ideaId, ""), /at least 15/i);
 const lst = await listSkillIdeasForWeb(adminU);
 assert.ok(lst.find(r=>r.ideaId===v1.ideaId).canDelete===true);
 assert.equal((await listSkillIdeasForWeb(hc)).find(r=>r.ideaId===v1.ideaId).canDelete,false);
@@ -270,7 +269,7 @@ assert.ok(!(await listSkillIdeasForWeb(hc)).some(r=>r.ideaId===v1.ideaId),"gone 
 assert.ok((await listSkillIdeasForWeb(adminU,{includeDeleted:true})).some(r=>r.ideaId===v1.ideaId && r.deleted),"show deleted");
 assert.equal((await run(sh2,"list_my_ideas",{identityToken:ver.identityToken})).ideas.some(i=>i.ideaId===v1.ideaId),false);
 await rejects(run(sh2,"get_idea",{ideaId:v1.ideaId,identityToken:ver.identityToken}), /not found/i);
-await rejects(run(adminU,"get_idea",{ideaId:v1.ideaId}), /not found/i);
+assert.equal((await run(adminU,"get_idea",{ideaId:v1.ideaId})).ideaId, v1.ideaId, "admin can still open a deleted idea");
 const goneStats = await run(adminU,"open_logs_view",{view:"stats"});
 assert.ok(!goneStats.__ui.ideas.some((i)=>i.id===v1.ideaId),"gone from stats");
 assert.equal((await query(`SELECT COUNT(*)::int n FROM sf_idea WHERE id=$1`,[v1.ideaId]))[0].n,1,"row kept");
@@ -297,7 +296,7 @@ assert.ok(!(await listSkillIdeasForWeb(adminU)).some(r=>r.ideaId===bulkIdea.idea
 // in-chat logs and stats view: same visibility as the platform page, small note for Claude, data for the view
 {
   const { callSkillTool, SKILL_TOOLS } = await import("../lib/skillScreenings.js");
-  assert.ok(SKILL_TOOLS.some((t) => t.name === "open_logs_view" && t._meta?.ui?.resourceUri === "ui://six-filter-test/logs-v34.html"));
+  assert.ok(SKILL_TOOLS.some((t) => t.name === "open_logs_view" && t._meta?.ui?.resourceUri === "ui://six-filter-test/logs-v35.html"));
   for (const who of [users.peer, users.bh, users.admin]) {
     const web = await listSkillIdeasForWeb(who);
     const out = await run(who, "open_logs_view", {});
@@ -315,7 +314,7 @@ assert.ok(!(await listSkillIdeasForWeb(adminU)).some(r=>r.ideaId===bulkIdea.idea
   assert.equal(h0.__ui.view, "verify");
   const h1 = await run(sh2, "open_home", { identityToken: ver.identityToken });
   assert.equal(h1.__ui.view, "menu"); assert.ok(h1.__ui.me.name && h1.__ui.me.email, "name and email shown");
-  assert.ok(SKILL_TOOLS.some((t) => t.name === "open_home" && t._meta?.ui?.resourceUri === "ui://six-filter-test/logs-v34.html"));
+  assert.ok(SKILL_TOOLS.some((t) => t.name === "open_home" && t._meta?.ui?.resourceUri === "ui://six-filter-test/logs-v35.html"));
   assert.equal(h1.__ui.token, ver.identityToken, "page gets the session token back, so it never asks again");
   assert.equal(h0.__ui.token, undefined);
   assert.equal((await run(sh2, "open_logs_view", { identityToken: ver.identityToken, view: "logs" })).__ui.token, ver.identityToken);
@@ -406,7 +405,7 @@ assert.ok(!(await listSkillIdeasForWeb(adminU)).some(r=>r.ideaId===bulkIdea.idea
   assert.equal((await call(null, "DELETE", `/api/skill-ideas?id=${id}&reason=${encodeURIComponent(WHY2)}`)).status, 403, "unauthenticated delete is 403");
   assert.equal((await call(users.peer, "DELETE", `/api/skill-ideas?id=${id}`, { reason: WHY2 })).status, 403, "BM delete is 403");
   assert.equal((await call(otherAdmin, "POST", "/api/skill-ideas", { action: "delete", ideaId: id, reason: WHY2 })).status, 403, "other admin delete is 403");
-  assert.equal((await call(adminU, "DELETE", `/api/skill-ideas?id=${id}`, { reason: "short" })).status, 400, "short reason rejected");
+  assert.equal((await call(adminU, "DELETE", `/api/skill-ideas?id=${id}`, { reason: "short" })).status, 200, "reason is optional");
 }
 
 // ---- escalate an exception to the Business Head (Slack message with Approve and Reject links) ----

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { buildLogsPayload, buildHomePayload, LOGS_HTML, LOGS_URI } from "../lib/skillLogsView.js";
-assert.equal(LOGS_URI, "ui://six-filter-test/logs-v34.html");
+assert.equal(LOGS_URI, "ui://six-filter-test/logs-v35.html");
 assert.match(LOGS_HTML, /Delete idea/);
-assert.match(LOGS_HTML, /Show deleted/);
+assert.match(LOGS_HTML, /Deleted ideas/);
 assert.match(LOGS_HTML, /delete_idea/);
+assert.match(LOGS_HTML, /delete_ideas/);
 assert.match(LOGS_HTML, /restore_idea/);
-assert.match(LOGS_HTML, /This hides the idea from Logs and Stats for everyone/);
-assert.match(LOGS_HTML, /min 15 characters/);
+assert.match(LOGS_HTML, /Do you want to delete these /);
 assert.match(LOGS_HTML, /Stats at a glance/);
 assert.match(LOGS_HTML, /Filter strength · marker is the critical line at 10/);
 assert.match(LOGS_HTML, /Insights:/);

@@ -21,6 +21,8 @@ assert.match(page, /Do you want to delete\?/);
 assert.match(page, /Delete selected/);
 assert.doesNotMatch(page, /Type DELETE ALL and the row count/);
 assert.match(app, /deleteSelectedPropositions/);
-assert.match(app, /JSON\.stringify\(\{\s*ids\s*\}\)/);
+assert.match(app, /JSON\.stringify\(\{\s*ideaIds:\s*ids\s*\}\)/);
+assert.match(page, /Do you want to delete these/);
+assert.match(page, /Deleted ideas/);
 
 console.log("PASS delete-all Yes/No confirm still sends DELETE ALL phrase; multi-select bulk delete present");

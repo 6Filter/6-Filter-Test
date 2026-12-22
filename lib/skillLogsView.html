@@ -219,10 +219,11 @@ function logs(){
   const shownIds=shown.map(r=>r.id);const allOn=shownIds.length&&shownIds.every(id=>SEL.has(id));
   h+='<div class="bar" style="align-items:center">'
    +'<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="selall"'+(allOn?" checked":"")+'> Select all shown</label>'
-   +'<span class="mu">'+SEL.size+' selected</span>'
-   +'<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="showdel"'+(SHOWDEL?" checked":"")+'> Show deleted</label>'
-   +'<button class="btn danger" id="bdel"'+(DEL&&DEL.busy||!SEL.size?" disabled":"")+'>Delete selected</button>'
+   +'<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="showdel"'+(SHOWDEL?" checked":"")+'> Deleted ideas</label>'
    +'</div>';
+  if(SEL.size)h+='<div class="bar" style="align-items:center"><span class="mu">'+SEL.size+' selected</span>'
+   +'<button class="btn danger" id="bdel"'+(DEL&&DEL.busy?" disabled":"")+'>Delete selected</button>'
+   +'<button class="btn" id="selclear">Clear</button></div>';
  }
  if(DEL)h+=delPanel();
  if(D.truncated)h+='<div class="note">Showing the latest '+D.shown+' of '+D.matching+' ideas. Ask Claude to narrow it by team, month or verdict.</div>';
@@ -265,16 +266,12 @@ function logs(){
 function delPanel(){
  if(!DEL)return"";
  const n=DEL.ids.length;
- const title=n===1?('Delete idea "'+esc(DEL.names[0]||"Untitled")+'" ('+esc(DEL.ids[0])+')?'):('Delete '+n+' ideas?');
- const ready=(DEL.reason||"").trim().length>=15&&!DEL.busy;
+ const title="Do you want to delete these "+n+" ideas?";
  return '<div class="delbox"><b>'+title+'</b>'
-  +'<div class="mu" style="margin:6px 0">This hides the idea from Logs and Stats for everyone. The record and its versions are kept for audit.</div>'
-  +(n>1?'<div class="mu">'+DEL.ids.map((id,i)=>esc((DEL.names[i]||"Untitled")+' ('+id+')')).join('<br>')+'</div>':'')
-  +'<label class="mu" for="delrs">Reason (min 15 characters)</label>'
-  +'<textarea id="delrs" placeholder="Why is this being hidden?">'+esc(DEL.reason||"")+'</textarea>'
+  +'<div class="mu" style="margin:6px 0">'+DEL.names.map((nm)=>esc(nm||"Untitled idea")).join("<br>")+'</div>'
   +(DEL.msg?'<div class="mu" style="color:var(--ng)">'+esc(DEL.msg)+'</div>':'')
-  +'<div class="acts"><button class="btn danger" id="delgo"'+(ready?"":" disabled")+'>'+(DEL.busy?"Deleting…":(n===1?"Delete idea":"Delete "+n+" ideas"))+'</button>'
-  +'<button class="btn" id="delx"'+(DEL.busy?" disabled":"")+'>Cancel</button></div></div>';
+  +'<div class="acts"><button class="btn danger" id="delgo"'+(DEL.busy?" disabled":"")+'>'+(DEL.busy?"Deleting…":"Yes")+'</button>'
+  +'<button class="btn" id="delx"'+(DEL.busy?" disabled":"")+'>No</button></div></div>';
 }
 const BN=["Excellent","Good","Average","Bad","Very bad","Pathetic"],BK=["excellent","good","average","bad","verybad","pathetic"];
 const bi=x=>x>80?0:x>=60?1:x>=50?2:x>=30?3:x>=20?4:5; /* labels for this dashboard only, never a verdict */
@@ -419,7 +416,6 @@ document.addEventListener("input",e=>{
  if(e.target.id==="ghemails"&&GHOST){GHOST.emails=e.target.value;const b=$("ghgo");if(b)b.textContent="Send ("+ghostCount()+"/10)"}
  if(e.target.id==="q"){F.q=e.target.value;render()}
  if(e.target.id==="em")V.email=e.target.value.trim();
- if(e.target.id==="delrs"&&DEL){DEL.reason=e.target.value;DEL.msg="";const b=$("delgo");if(b){const ready=(DEL.reason||"").trim().length>=15&&!DEL.busy;b.disabled=!ready}}
 });
 document.addEventListener("change",e=>{
  const id=e.target.id;
@@ -446,15 +442,16 @@ function beginDelete(ids){
 }
 async function runDelete(){
  if(!DEL||DEL.busy)return;
- const reason=(DEL.reason||"").trim();
- if(reason.length<15){DEL.msg="Write a reason of at least 15 characters.";return render()}
  const ids=DEL.ids.slice();DEL.busy=true;DEL.msg="";render();
  try{
-  const args=ids.length===1?{identityToken:TOKEN,ideaId:ids[0],reason}:{identityToken:TOKEN,ideaIds:ids,reason};
-  const r=await callTool("delete_idea",args);
+  const r=ids.length===1
+   ?await callTool("delete_idea",{identityToken:TOKEN,ideaId:ids[0]})
+   :await callTool("delete_ideas",{identityToken:TOKEN,ideaIds:ids});
   if(r.isError){DEL.busy=false;DEL.msg=toolErr(r);return render()}
-  ids.forEach(id=>SEL.delete(id));DEL=null;banner("Deleted. Hidden from Logs and Stats; kept for audit.");
-  return goView(tab==="stats"?"stats":"logs");
+  const gone=new Set(ids);
+  D.ideas=(D.ideas||[]).filter(x=>!gone.has(x.id));
+  ids.forEach(id=>SEL.delete(id));DEL=null;banner("Deleted "+ids.length+" idea"+(ids.length===1?"":"s")+". Undo: Restore from Deleted ideas.");
+  return render();
  }catch(e){DEL.busy=false;DEL.msg=String(e&&e.message||e);return render()}
 }
 async function runRestore(id){
@@ -552,6 +549,7 @@ document.addEventListener("click",async e=>{
  if(t.dataset.a==="del"){e.stopPropagation();beginDelete([t.dataset.id]);return}
  if(t.dataset.a==="restore"){e.stopPropagation();await runRestore(t.dataset.id);return}
  if(t.id==="bdel"){beginDelete([...SEL]);return}
+ if(t.id==="selclear"){SEL.clear();return render()}
  if(t.id==="delx"){DEL=null;return render()}
  if(t.id==="delgo"){await runDelete();return}
  if(t.classList.contains("row")){if(e.target.closest("a.flink,td.files,input,button,.acts"))return;open=open===t.dataset.id?null:t.dataset.id;render()}

@@ -6,8 +6,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { canDeleteLogProposition } from "../lib/propositionAccess.js";
 
-assert.equal(canDeleteLogProposition({ role: "ADMIN" }), true);
-assert.equal(canDeleteLogProposition({ role: "BM" }), false, "Team Lead / BM cannot delete");
+assert.equal(canDeleteLogProposition({ role: "ADMIN", email: "tanmay.v@cavinkare.com" }), true);
+assert.equal(canDeleteLogProposition({ role: "ADMIN", email: "other.admin@cavinkare.com" }), false, "other admins cannot delete");
+assert.equal(canDeleteLogProposition({ role: "ADMIN" }), false);
+assert.equal(canDeleteLogProposition({ role: "BM", email: "tanmay.v@cavinkare.com" }), false, "Team Lead / BM cannot delete");
 assert.equal(canDeleteLogProposition({ role: "BH FORUM" }), false);
 assert.equal(canDeleteLogProposition({ role: "CMI" }), false);
 assert.equal(canDeleteLogProposition({ role: "FINANCE" }), false);
@@ -28,6 +30,6 @@ assert.match(apiSrc, /Only ADMIN can delete a proposition/);
 assert.match(apiSrc, /Only ADMIN can clean up untouched drafts/);
 
 const accessSrc = readFileSync(new URL("../lib/propositionAccess.js", import.meta.url), "utf8");
-assert.match(accessSrc, /canDeleteLogProposition[\s\S]*?===\s*"ADMIN"/);
+assert.match(accessSrc, /canDeleteLogProposition[\s\S]*?canDeleteIdeas/);
 
 console.log("PASS testAdminOnlyDelete — delete and cleanup are ADMIN only");

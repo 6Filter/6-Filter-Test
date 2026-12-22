@@ -22,17 +22,14 @@ assert.match(apiSrc, /\[primus\/propositions\] total in table:/);
 assert.match(appSrc, /fetchPropositionList\(LIST_PROPOSITIONS_CAP\)/);
 assert.doesNotMatch(appSrc, /fetchPropositionList\(100\)/);
 
-assert.match(dbSrc, /DELETE FROM propositions WHERE submitter_department = \$1 RETURNING id/);
-assert.match(
-  dbSrc,
-  /DELETE FROM propositions\s+WHERE research_run_at IS NULL/
-);
+assert.match(dbSrc, /deleted_at IS NULL/);
+assert.match(dbSrc, /UPDATE propositions/);
 assert.match(apiSrc, /deleteAllPropositions\(null, "Master"\)/);
 assert.match(apiSrc, /canDeleteLogProposition/);
 assert.doesNotMatch(
   dbSrc,
   /DELETE FROM propositions[\s\S]{0,220}LIMIT/,
-  "deleteAll / deleteUntouchedDrafts must not inherit the list cap"
+  "Log deletes must not inherit the list cap"
 );
 
 console.log("Part 81: list cap is 2000; Log deletes require Master unlock.");

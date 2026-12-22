@@ -120,6 +120,10 @@ export default function LogPage({
   onCleanupUntouched,
   onDeleteRow,
   onDeleteSelected,
+  onRestore,
+  logToast = null,
+  onClearToast,
+  onShowDeleted,
   onOpen,
   deletingAll = false,
   deletingUntouched = false,
@@ -147,7 +151,9 @@ export default function LogPage({
   const [exportingMonthPdf, setExportingMonthPdf] = useState(false);
   const [deleteAllOpen, setDeleteAllOpen] = useState(false);
   const [deleteSelectedOpen, setDeleteSelectedOpen] = useState(false);
+  const [pendingDeleteIds, setPendingDeleteIds] = useState([]);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [showDeleted, setShowDeleted] = useState(false);
   const [exportingId, setExportingId] = useState("");  const [exportingPdfId, setExportingPdfId] = useState("");
   const [exportError, setExportError] = useState("");
   const [gateReady, setGateReady] = useState(unlockedDepartmentProp !== undefined);
@@ -265,9 +271,8 @@ export default function LogPage({
   const masterView = isMasterUnlock(unlockedDepartment);
   // Part 129 — Log delete is role ADMIN only (Master unlock grants no admin rights).
   const allowDelete =
-    canDeleteRow ||
-    canDeleteAll ||
-    String(currentUser?.role || "").trim() === "ADMIN";
+    String(currentUser?.role || "").trim() === "ADMIN" &&
+    String(currentUser?.email || "").trim().toLowerCase() === "tanmay.v@cavinkare.com";
   const pillCounts = useMemo(() => {
     const base = {
       ALL: scopedRows.length,
@@ -697,17 +702,19 @@ export default function LogPage({
               Clean up untouched drafts ({untouchedCount})
             </button>
             {allowDelete ? (
-              <button
-                type="button"
-                className="log-btn log-btn-danger"
-                onClick={() => setDeleteSelectedOpen(true)}
-                disabled={busy || selectedFilteredCount === 0 || !onDeleteSelected}
-                title={selectedFilteredCount ? `Delete ${selectedFilteredCount} selected ideas` : "Select ideas first"}
-                data-testid="log-delete-selected"
-              >
-                {deletingSelected ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
-                Delete selected{selectedFilteredCount ? ` (${selectedFilteredCount})` : ""}
-              </button>
+              <label className="log-btn" style={{ cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={showDeleted}
+                  onChange={async (e) => {
+                    const on = e.target.checked;
+                    setShowDeleted(on);
+                    setSelectedIds(new Set());
+                    await onShowDeleted?.(on);
+                  }}
+                />
+                Deleted ideas
+              </label>
             ) : null}
             <button
               type="button"
@@ -722,20 +729,70 @@ export default function LogPage({
           </div>
         </div>
 
-        {deleteSelectedOpen && (
-          <div className="log-delete-all" role="alertdialog" data-testid="log-delete-selected-confirm">
-            <p style={{ fontWeight: 600 }}>Do you want to delete?</p>
-            <p>
-              Delete {selectedFilteredCount} selected idea{selectedFilteredCount === 1 ? "" : "s"}? This cannot be undone.
-            </p>
+        {allowDelete && selectedFilteredCount > 0 && !showDeleted ? (
+          <div className="log-delete-all" data-testid="log-select-bar">
+            <p style={{ fontWeight: 600 }}>{selectedFilteredCount} selected</p>
             <div className="log-delete-all-actions">
               <button
                 type="button"
                 className="log-btn log-btn-danger"
-                disabled={busy || selectedFilteredCount === 0}
+                disabled={busy || !onDeleteSelected}
+                data-testid="log-delete-selected"
                 onClick={() => {
-                  const ids = filteredRows.filter((r) => selectedIds.has(r.id)).map((r) => r.id);
+                  setPendingDeleteIds(filteredRows.filter((r) => selectedIds.has(r.id)).map((r) => r.id));
+                  setDeleteSelectedOpen(true);
+                }}
+              >
+                {deletingSelected ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
+                Delete selected
+              </button>
+              <button type="button" className="log-btn" disabled={busy} onClick={() => setSelectedIds(new Set())}>
+                Clear
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {logToast ? (
+          <div className="log-delete-all" role="status" data-testid="log-delete-toast">
+            <p>
+              Deleted {logToast.count} idea{logToast.count === 1 ? "" : "s"}.{" "}
+              {onRestore ? (
+                <button
+                  type="button"
+                  className="log-btn"
+                  onClick={() => onRestore(logToast.ids)}
+                >
+                  Undo
+                </button>
+              ) : null}
+              <button type="button" className="log-btn" onClick={() => onClearToast?.()}>
+                Dismiss
+              </button>
+            </p>
+          </div>
+        ) : null}
+
+        {deleteSelectedOpen && (
+          <div className="log-delete-all" role="alertdialog" data-testid="log-delete-selected-confirm">
+            <p style={{ fontWeight: 600 }}>
+              Do you want to delete these {pendingDeleteIds.length} ideas?
+            </p>
+            <ul className="log-sub" style={{ margin: 0, paddingLeft: 18, maxHeight: 120, overflow: "auto" }}>
+              {pendingDeleteIds.map((id) => {
+                const row = filteredRows.find((r) => r.id === id) || rows.find((r) => r.id === id);
+                return <li key={id}>{row?.name || "Untitled idea"}</li>;
+              })}
+            </ul>
+            <div className="log-delete-all-actions">
+              <button
+                type="button"
+                className="log-btn log-btn-danger"
+                disabled={busy || pendingDeleteIds.length === 0}
+                onClick={() => {
+                  const ids = pendingDeleteIds.slice();
                   setDeleteSelectedOpen(false);
+                  setPendingDeleteIds([]);
                   onDeleteSelected?.(ids);
                   setSelectedIds(new Set());
                 }}
@@ -743,7 +800,15 @@ export default function LogPage({
                 {deletingSelected ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
                 Yes
               </button>
-              <button type="button" className="log-btn" disabled={busy} onClick={() => setDeleteSelectedOpen(false)}>
+              <button
+                type="button"
+                className="log-btn"
+                disabled={busy}
+                onClick={() => {
+                  setDeleteSelectedOpen(false);
+                  setPendingDeleteIds([]);
+                }}
+              >
                 No
               </button>
             </div>
@@ -1184,15 +1249,20 @@ export default function LogPage({
                               title={selectedIds.size > 1 && selectedIds.has(h.id) ? `Delete ${selectedIds.size} selected ideas` : "Delete this idea"}
                               disabled={rowBusy}
                               onClick={() => {
-                                if (selectedIds.size > 1 && selectedIds.has(h.id) && onDeleteSelected) {
-                                  setDeleteSelectedOpen(true);
+                                if (showDeleted && onRestore) {
+                                  onRestore([h.id]);
                                   return;
                                 }
-                                onDeleteRow(h);
+                                const ids =
+                                  selectedIds.size > 1 && selectedIds.has(h.id)
+                                    ? filteredRows.filter((r) => selectedIds.has(r.id)).map((r) => r.id)
+                                    : [h.id];
+                                setPendingDeleteIds(ids);
+                                setDeleteSelectedOpen(true);
                               }}
                             >
                               {isDeleting ? <Loader2 size={13} className="spin" /> : <Trash2 size={13} />}
-                              <span>{selectedIds.size > 1 && selectedIds.has(h.id) ? `Delete (${selectedIds.size})` : "Delete"}</span>
+                              <span>{showDeleted ? "Restore" : selectedIds.size > 1 && selectedIds.has(h.id) ? `Delete (${selectedIds.size})` : "Delete"}</span>
                             </button>
                           ) : null}
                         </div>

@@ -110,8 +110,8 @@ async function fetchIdeaHistory(limit = 20, ideaType = null) {
   return Array.isArray(data.ideas) ? data.ideas : [];
 }
 
-async function fetchPropositionList(limit = 100) {
-  const res = await apiFetch(`/api/propositions?limit=${limit}`);
+async function fetchPropositionList(limit = 100, { deletedOnly = false } = {}) {
+  const res = await apiFetch(`/api/propositions?limit=${limit}${deletedOnly ? "&deletedOnly=1" : ""}`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Could not load propositions.");
   return Array.isArray(data.propositions) ? data.propositions : [];
@@ -258,13 +258,20 @@ async function deleteAllPropositions(confirmPhrase) {
 }
 
 async function deleteSelectedPropositions(ids) {
-  const res = await apiFetch("/api/propositions/bulk-delete", {
-    method: "DELETE",
+  const res = await apiFetch("/api/ideas/bulk-delete", {
+    method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ideaIds: ids }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Could not delete selected ideas.");
+  return data;
+}
+
+async function restoreIdeaById(id) {
+  const res = await apiFetch(`/api/ideas/${encodeURIComponent(id)}/restore`, { method: "POST" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Could not restore this idea.");
   return data;
 }
 
@@ -675,6 +682,7 @@ export default function App() {
   const [formNonce, setFormNonce] = useState(0);
   const [logLoading, setLogLoading] = useState(false);
   const [logError, setLogError] = useState("");
+  const [logToast, setLogToast] = useState(null);
 
   const [msgOpen, setMsgOpen] = useState(false);
   const [msgLoading, setMsgLoading] = useState(false);
@@ -1278,14 +1286,14 @@ export default function App() {
 
   async function confirmDeleteProposition(row, source = "form") {
     if (!row?.id || deletingId || deletingAll || deletingUntouched || deletingSelected) return;
-    const ok = window.confirm("Do you want to delete?");
-    if (!ok) return;
     setDeletingId(row.id);
     if (source === "log") setLogError("");
     else setError("");
     try {
-      await deletePropositionById(row.id);
-      setPropositionList((rows) => rows.filter((r) => r.id !== row.id));
+      const out = await deleteSelectedPropositions([row.id]);
+      const gone = new Set(Array.isArray(out?.deleted) ? out.deleted : [row.id]);
+      setPropositionList((rows) => rows.filter((r) => !gone.has(r.id)));
+      if (source === "log") setLogToast({ count: gone.size, ids: [...gone] });
       if (proposition?.id === row.id) {
         setProposition(null);
         setView(source === "log" ? "log" : returnView === "log" ? "log" : "spec");
@@ -1325,9 +1333,10 @@ export default function App() {
     setLogError("");
     try {
       const out = await deleteSelectedPropositions(unique);
-      const gone = new Set(Array.isArray(out?.ids) ? out.ids : unique);
+      const gone = new Set(Array.isArray(out?.deleted) ? out.deleted : Array.isArray(out?.ids) ? out.ids : unique);
       setPropositionList((rows) => rows.filter((r) => !gone.has(r.id)));
       if (proposition?.id && gone.has(proposition.id)) setProposition(null);
+      setLogToast({ count: gone.size, ids: [...gone] });
     } catch (e) {
       setLogError(e.message || "Could not delete selected ideas.");
     } finally {
@@ -1875,15 +1884,26 @@ export default function App() {
           onCleanupUntouched={confirmAndDeleteUntouchedDrafts}
           onDeleteRow={(h) => confirmDeleteProposition(h, "log")}
           onDeleteSelected={confirmAndDeleteSelected}
+          onRestore={async (ids) => {
+            for (const id of ids || []) await restoreIdeaById(id);
+            await loadLogRows();
+            setLogToast(null);
+          }}
+          logToast={logToast}
+          onClearToast={() => setLogToast(null)}
+          onShowDeleted={async (on) => {
+            const propositions = await fetchPropositionList(LIST_PROPOSITIONS_CAP, { deletedOnly: Boolean(on) });
+            setPropositionList(propositions);
+          }}
           onOpen={(h) => openProposition(h, "log")}
           deletingAll={deletingAll}
           deletingSelected={deletingSelected}
           deletingUntouched={deletingUntouched}
           deletingId={deletingId}
           openingId={openingId}
-          canDeleteAll={sessionUser?.role === "ADMIN"}
-          canDeleteRow={sessionUser?.role === "ADMIN"}
-          canCleanup={sessionUser?.role === "ADMIN"}
+          canDeleteAll={sessionUser?.role === "ADMIN" && String(sessionUser?.email || "").toLowerCase() === "tanmay.v@cavinkare.com"}
+          canDeleteRow={sessionUser?.role === "ADMIN" && String(sessionUser?.email || "").toLowerCase() === "tanmay.v@cavinkare.com"}
+          canCleanup={sessionUser?.role === "ADMIN" && String(sessionUser?.email || "").toLowerCase() === "tanmay.v@cavinkare.com"}
           openingDisabled={loading}
           onFetchFull={async (id) => fetchPropositionById(id)}
           currentUser={sessionUser}
