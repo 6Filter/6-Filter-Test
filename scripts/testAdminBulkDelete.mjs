@@ -41,7 +41,10 @@ if (!testUrl) {
   process.exit(0);
 }
 
-process.env.DATABASE_URL = testUrl;
+const { openSuiteDatabase } = await import("./pgSuiteDb.mjs");
+const suite = await openSuiteDatabase(testUrl);
+process.env.DATABASE_URL = suite.url;
+process.env.PRIMUS_SCHEMA = suite.name;
 const live = await import("../lib/db.js");
 await live.initDb();
 const admin = { email: "tanmay.v@cavinkare.com", role: "ADMIN" };
@@ -135,4 +138,10 @@ assert.ok(Date.now() - t1 < 1000, `single delete took ${Date.now() - t1}ms`);
 
 await live.deleteProposition(a.id, admin.email);
 await live.closeDatabase().catch(() => {});
+await suite.drop();
+const pg = (await import("pg")).default;
+const reset = new pg.Client({ connectionString: testUrl });
+await reset.connect();
+await reset.query("SET search_path TO public");
+await reset.end();
 console.log("PASS testAdminBulkDelete (live)");
