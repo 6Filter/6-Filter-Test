@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Download, FileDown, Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
 import SkillIdeasLog from "./SkillIdeasLog.jsx";
+import { downloadSelectedLogs } from "./logsBulkDownload.js";
 import TextSizeControl, { TEXT_SIZE_DEFAULT, readStoredTextSize } from "./TextSizeControl.jsx";
 import {
   exportPropositionsToExcel,
@@ -148,6 +149,8 @@ export default function LogPage({
   const [deleteAllOpen, setDeleteAllOpen] = useState(false);
   const [deleteSelectedOpen, setDeleteSelectedOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [downloadNote, setDownloadNote] = useState("");
+  const [downloadLink, setDownloadLink] = useState(null);
   const [exportingId, setExportingId] = useState("");  const [exportingPdfId, setExportingPdfId] = useState("");
   const [exportError, setExportError] = useState("");
   const [gateReady, setGateReady] = useState(unlockedDepartmentProp !== undefined);
@@ -318,7 +321,7 @@ export default function LogPage({
     setExporting(true);
     try {
       const full = await resolveFullPropositions(rowsToExport, onFetchFull);
-      exportPropositionsToExcel(full, hint || exportHint());
+      exportPropositionsToExcel(full, hint || exportHint(), full.length === 1 ? { blankAs: "Not provided" } : {});
     } catch (e) {
       setExportError(e.message || "Could not export Excel.");
     } finally {
@@ -722,6 +725,79 @@ export default function LogPage({
           </div>
         </div>
 
+        {selectedFilteredCount > 0 ? (
+          <div className="log-delete-all" data-testid="log-select-bar">
+            <p style={{ fontWeight: 600 }}>{selectedFilteredCount} selected</p>
+            <div className="log-delete-all-actions">
+              <span>Download selected</span>
+              {[
+                ["output_pdf", `Output PDFs (${selectedFilteredCount})`],
+                ["inputs_excel", `Inputs Excel (${selectedFilteredCount})`],
+                ["input_pdf", `Inputs PDF (${selectedFilteredCount})`],
+              ].map(([kind, label]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className="log-btn"
+                  disabled={busy}
+                  data-testid={`log-download-${kind}`}
+                  onClick={async () => {
+                    const ids = filteredRows.filter((r) => selectedIds.has(r.id)).map((r) => r.id);
+                    setDownloadLink(null);
+                    setDownloadNote(`Preparing 0 of ${ids.length} files`);
+                    try {
+                      const file = await downloadSelectedLogs(ids, kind, {
+                        onProgress: (row) => setDownloadNote(`Preparing ${row.prepared || 0} of ${row.total || ids.length} files`),
+                      });
+                      setDownloadLink(file);
+                      setDownloadNote("");
+                      const a = document.createElement("a");
+                      a.href = file.url;
+                      a.download = file.filename;
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      setSelectedIds(new Set());
+                    } catch (e) {
+                      setDownloadNote(e.message || "Could not download the selected ideas.");
+                    }
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              {allowDelete ? (
+                <button
+                  type="button"
+                  className="log-btn log-btn-danger"
+                  disabled={busy || !onDeleteSelected}
+                  data-testid="log-delete-selected"
+                  onClick={() => setDeleteSelectedOpen(true)}
+                >
+                  {deletingSelected ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
+                  Delete selected
+                </button>
+              ) : null}
+              <button type="button" className="log-btn" disabled={busy} onClick={() => setSelectedIds(new Set())}>
+                Clear
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {downloadNote || downloadLink ? (
+          <div className="log-delete-all" role="status" data-testid="log-download-toast">
+            <p>
+              {downloadNote || "Download ready."}{" "}
+              {downloadLink ? (
+                <a className="log-btn" href={downloadLink.url} download={downloadLink.filename}>
+                  Download zip
+                </a>
+              ) : null}
+            </p>
+          </div>
+        ) : null}
+
         {deleteSelectedOpen && (
           <div className="log-delete-all" role="alertdialog" data-testid="log-delete-selected-confirm">
             <p style={{ fontWeight: 600 }}>Do you want to delete?</p>
@@ -946,16 +1022,14 @@ export default function LogPage({
             <table className="log-table" aria-rowcount={filteredRows.length}>
               <thead>
                 <tr>
-                  {allowDelete ? (
-                    <th style={{ width: 36 }}>
-                      <input
-                        type="checkbox"
-                        aria-label="Select all shown ideas"
-                        checked={filteredRows.length > 0 && filteredRows.every((r) => selectedIds.has(r.id))}
-                        onChange={toggleSelectAllFiltered}
-                      />
-                    </th>
-                  ) : null}
+                  <th style={{ width: 36 }}>
+                    <input
+                      type="checkbox"
+                      aria-label="Select all shown ideas"
+                      checked={filteredRows.length > 0 && filteredRows.every((r) => selectedIds.has(r.id))}
+                      onChange={toggleSelectAllFiltered}
+                    />
+                  </th>
                   <th>Status</th>
                   <th>Proposition</th>
                   <th>Scale</th>
@@ -1003,17 +1077,15 @@ export default function LogPage({
                   const categoryGroup = rowCategoryGroup(h);
                   return (
                     <tr key={h.id} className="log-tr">
-                      {allowDelete ? (
-                        <td>
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${h.name || "idea"}`}
-                            checked={selectedIds.has(h.id)}
-                            onChange={() => toggleSelect(h.id)}
-                            disabled={rowBusy}
-                          />
-                        </td>
-                      ) : null}
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${h.name || "idea"}`}
+                          checked={selectedIds.has(h.id)}
+                          onChange={() => toggleSelect(h.id)}
+                          disabled={rowBusy}
+                        />
+                      </td>
                       <td>
                         <button
                           type="button"

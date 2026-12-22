@@ -135,6 +135,8 @@ const protectedRoutes = [
   ["POST", "/api/idea-analysis"],
   ["POST", "/api/idea-analysis"],
   ["GET", "/api/ideas"],
+  ["POST", "/api/logs/bulk-download"],
+  ["GET", "/api/logs/bulk-download"],
   ["GET", "/api/propositions"],
   ["GET", "/api/stats/ideas"],
   ["GET", "/api/propositions/import-template"],
