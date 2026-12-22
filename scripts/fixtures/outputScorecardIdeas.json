@@ -1,0 +1,180 @@
+{
+  "longest": {
+    "ideaId": "sf_8d1e2ea86f9761153a",
+    "proposition": "Ready-to-Warm Hot Chocolate",
+    "division": "Ambient Dairy",
+    "submittedBy": "Shobha SV",
+    "submittedTeam": "CIA",
+    "version": 1,
+    "recordedAt": "2026-12-10T07:24:28.320Z",
+    "verdict": "NO-GO",
+    "skillVerdict": "NO-GO",
+    "total": 35.5,
+    "totalMax": 100,
+    "scores": {
+      "f1": {
+        "score": 13,
+        "reason": "Right incumbent for the warm occasion (powder plus milk) and a clear convenience benefit; no heat-and-serve hot chocolate found in Indian GT. But a heated Kool Koko at Rs 26-35 is a near-substitute, the warm occasion is niche in the South, and Amul or Hershey's can copy it on existing UHT lines.",
+        "parameters": {
+          "Category growth and penetration": 2.5,
+          "Consumer relevance and industry validation": 2.5,
+          "Defined top-three purchase attribute": 3.5,
+          "Competitor benchmark and declared gap": 3,
+          "Differentiation and Signature Product potential": 1.5
+        }
+      },
+      "f2": {
+        "score": 1,
+        "reason": "COGS, net margin and GST still blank: F2 gate fails against the 25% Ambient Dairy minimum. Pathway cap 0. Dairy EBITDA runs 8-9% and cocoa costs remain volatile.",
+        "parameters": {
+          "Inherent product cost economics": 0,
+          "Competitive profitability benchmark": 1,
+          "Pathway to division minimum": 0,
+          "Scalability of unit economics": 0,
+          "Future channel margin resilience": 0
+        }
+      },
+      "f3": {
+        "score": 6.5,
+        "reason": "Rs 50 is roughly at parity with a home-made cup (evaluator estimate Rs 34-52 with Cadbury powder plus milk), so the convenience premium is defensible against powder. Against a heated Kool Koko at Rs 26-35 it is still 1.4-1.9x. No volume-loss reasoning.",
+        "parameters": {
+          "Consumer loyalty and differentiation": 1.5,
+          "Ability to command a premium": 2,
+          "Resilience against fixed-price-point competition": 2,
+          "Pack-price flexibility": 1,
+          "Declared reason volume loss stays within 10%": 0
+        }
+      },
+      "f4": {
+        "score": 12.5,
+        "reason": "RTD convenience is rising, but the warm occasion is seasonal in the South and owned by tea and coffee; sugar scrutiny on kids' drinks; many substitutes.",
+        "parameters": {
+          "Functional core relevance": 3,
+          "Consumption context durability": 2.5,
+          "Channel / manufacturing / frequency compatibility": 3,
+          "Health / wellness / regulatory alignment": 2,
+          "Adaptability and resilience to substitutes": 2
+        }
+      },
+      "f5": {
+        "score": 2.5,
+        "reason": "No outlet funnel, net realisation or revenue bridge: F5 gate fails against Rs 25 Cr. Hot chocolate is a niche occasion with no Indian RTD precedent to scale from.",
+        "parameters": {
+          "Addressable market opportunity": 2,
+          "Comparable brand scalability": 0.5,
+          "Credibility of assumptions": 0,
+          "Achievement of division target by Year 3": 0,
+          "Year 1-3 growth bridge": 0
+        }
+      }
+    },
+    "reportMarkdown": "# Idea Screening Report\nIdea: Ready-to-Warm Hot Chocolate | Flavoured milk / Ambient Dairy | 200 ml, Rs 50 | South | Date 10-Dec-2026\nScope: Filters 1-5 concept stage; Filter 6 pending. New idea evolved from Ready-to-Heat Chocolate Milk (sf_51b2b7d2c62ae28680, 30/100 NO-GO).\n\nSTATUS: NO-GO. Score 13 + 1 + 6.5 + 12.5 + 2.5 = 35.5/100.\nGates: F2 FAIL (COGS, margin, GST blank vs 25% minimum). F5 FAIL (no revenue model vs Rs 25 Cr target). Critical gaps: F2, F3, F5. Calculator rules applied by hand (Python unavailable).\n\nBOTTOM LINE\nScore: 35.5/100. Verdict: NO-GO.\nWhy it will fail: This idea is not ready and will not survive the market as declared. The proposition is now real: Rs 50 sits close to a home-made cup of powder plus milk, and no heat-and-serve hot chocolate is on Indian GT shelves. But there is still no cost, margin or volume number, so both hard gates fail on blanks, and a heated Kool Koko at Rs 26-35 undercuts it.\nDo this: Fix the math, then resubmit.\n\nF1 13/20: right incumbent and a clear benefit; niche warm occasion in the South and easy to copy.\nF2 1/20 FATAL FLAW: no COGS, margin or GST; dairy EBITDA 8-9% vs 25% floor; cocoa volatile.\nF3 6.5/20 CRITICAL: near parity with a DIY cup (evaluator estimate Rs 34-52), 1.4-1.9x a heated Kool Koko; no volume-loss reasoning.\nF4 12.5/20: RTD convenience rising; seasonal occasion owned by tea and coffee; sugar scrutiny.\nF5 2.5/20 FATAL FLAW: no funnel, realisation or bridge; Rs 25 Cr needs about 7.5 million packs a year at an assumed Rs 33 NSR.\n\nWhat to fix: declare COGS, margin and GST from a costed formulation; build an outlet funnel and net realisation; give the reason volume holds against a heated Kool Koko. Exception: type \"escalate to the business head\"."
+  },
+  "shortest": {
+    "ideaId": "sf_c5c579c3032fc7c316",
+    "proposition": "Mousse format upgrade (Cosmoprof)",
+    "division": "Personal Care",
+    "submittedBy": "Tanmay Bapat",
+    "submittedTeam": "CIA",
+    "version": 1,
+    "recordedAt": "2026-12-22T08:47:07.019Z",
+    "verdict": "WATCH",
+    "skillVerdict": "WATCH",
+    "total": 58,
+    "totalMax": 100,
+    "scores": {
+      "f1": {
+        "score": 9.5,
+        "reason": "Styling products growing 5.2% CAGR; benchmark price-verified",
+        "parameters": {
+          "Attribute": 2,
+          "Benchmark and gap": 2,
+          "Category growth": 2.5,
+          "Consumer relevance": 2,
+          "Differentiation": 1
+        }
+      },
+      "f2": {
+        "score": 13.5,
+        "reason": "Margin 62.9% at Rs 773",
+        "parameters": {
+          "Benchmark profitability": 1.5,
+          "Channel resilience": 2.5,
+          "Cost economics": 3.5,
+          "Pathway": 4.5,
+          "Scalability": 1.5
+        }
+      },
+      "f3": {
+        "score": 7.5,
+        "reason": "Priced at the Schwarzkopf benchmark; weak loyalty logic",
+        "parameters": {
+          "Fixed price resilience": 1.5,
+          "Loyalty": 1.5,
+          "Pack flexibility": 1,
+          "Premium": 1.5,
+          "Volume-loss logic": 2
+        }
+      },
+      "f4": {
+        "score": 13,
+        "reason": "Mousse format is stable; styling trends shift",
+        "parameters": {
+          "Adaptability": 2,
+          "Alignment": 2.5,
+          "Context stability": 2.5,
+          "Core stability": 3,
+          "Manufacturing/frequency": 3
+        }
+      },
+      "f5": {
+        "score": 14.5,
+        "reason": "Revenue gate met on estimate: Rs 29.7 Cr",
+        "parameters": {
+          "Achievement": 6,
+          "Addressable market": 3,
+          "Bridge": 1,
+          "Credibility": 2,
+          "Scalability": 2.5
+        }
+      }
+    },
+    "reportMarkdown": "SCORE: 58/100. VERDICT: WATCH.\nWHY: A mousse format upgrade at Rs 773 against the Schwarzkopf benchmark. Revenue passes on estimate; the upgrade has no stated benefit.\nIMPROVE: State the upgrade in one benefit. Filter 6 must confirm the reach.\nF1: 9.5/20. F2: 13.5/20. F3: 7.5/20. F4: 13/20. F5: 14.5/20.\nAssumptions: evaluator estimates; 150 ml."
+  },
+  "cutoff": {
+    "ideaId": "sf_e10e25620b41516e7c",
+    "proposition": "Spot hair serum shot",
+    "division": "Personal Care",
+    "submittedBy": "Swaroop Reddi",
+    "submittedTeam": "Sales & Distribution FMCG",
+    "version": 1,
+    "recordedAt": "2026-12-21T13:07:29.834Z",
+    "verdict": "NO-GO",
+    "skillVerdict": "NO-GO",
+    "total": 31.5,
+    "totalMax": 100,
+    "scores": {
+      "f1": {
+        "score": 6,
+        "reason": "No benefit, no benchmark; a small single-dose serum."
+      },
+      "f2": {
+        "score": 8.5,
+        "reason": "Rs 59 for 5 ml; margin fails at +10 points deductions."
+      },
+      "f3": {
+        "score": 6,
+        "reason": "No volume-loss logic."
+      },
+      "f4": {
+        "score": 9,
+        "reason": "Single-dose formats are a trial play."
+      },
+      "f5": {
+        "score": 2,
+        "reason": "Estimated Y3 Rs 3.2 Cr is 13% of the Rs 25 Cr target."
+      }
+    },
+    "reportMarkdown": "SCORE: 31.5/100\nVERDICT: NO-GO\nWHY: This idea is not ready and will not survive the market as declared. Y3 revenue is Rs 3.2 Cr against Rs 25 Cr, and F5 scores 2 of 20, below the 5 cutoff.\nIMPROVE: 1. Drop it or merge with a hair-serum range. 2. Define a benefit and benchmark. 3. Rework scale.\nF1: 6/20 wrong: no benefit or benchmark; fix: define them.\nF2: 8.5/20 wrong: fails at 40% deductions; fix: rebuild price.\nF3: 6/20 wrong: no logic; fix: state it.\nF4: 9/20 wrong: trial format; fix: build range.\nF5: 2/20 wrong: 13% of target; fix: merge into a range.\nAll input values are evaluator estimates."
+  }
+}
