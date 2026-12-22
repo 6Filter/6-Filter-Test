@@ -68,36 +68,70 @@ assert.ok(again.skipped.some((s) => s.id === b.id && /already deleted/.test(s.re
 
 const listed = await live.listPropositions(2000);
 assert.ok(!listed.some((r) => [a.id, b.id, c.id].includes(r.id)), "gone from Logs list");
+const stats = (await live.listPropositions(2000)).filter((row) => !row.probe);
+assert.ok(!stats.some((r) => [a.id, b.id, c.id].includes(r.id)), "gone from Stats list");
 
 for (const id of [a.id, b.id, c.id]) {
   const n = (await live.query(`SELECT COUNT(*)::int AS n FROM proposition_audit WHERE ids_json LIKE $1 AND action = 'delete'`, [`%${id}%`]))[0].n;
   assert.equal(n, 1, `one audit row for ${id}`);
 }
 
-assert.equal(await live.restoreDeletedProposition(a.id), a.id);
+assert.equal(await live.restoreDeletedProposition(a.id, admin.email, "undo"), a.id);
 assert.ok(await live.getPropositionById(a.id));
+const restoredAudit = (await live.query(`SELECT COUNT(*)::int AS n FROM proposition_audit WHERE ids_json LIKE $1 AND action = 'restore'`, [`%${a.id}%`]))[0].n;
+assert.equal(restoredAudit, 1, "restore writes one audit row");
 
-const { handleIdeasBulkDelete } = await import("../lib/ideasDeleteApi.js");
-const call = async (user, body) => {
+const { handleIdeasBulkDelete, handleIdeaRestore, softDeleteOneIdea } = await import("../lib/ideasDeleteApi.js");
+const { handleIdeaById } = await import("../lib/ideasApi.js");
+const mock = (method, url, user, body) => {
   const chunks = [];
   const req = {
-    method: "POST",
-    url: "/api/ideas/bulk-delete",
+    method,
+    url,
     user,
     on(ev, fn) {
-      if (ev === "data") fn(JSON.stringify(body));
+      if (ev === "data") fn(body == null ? "" : JSON.stringify(body));
       if (ev === "end") fn();
       return this;
     },
     destroy() {},
   };
   const res = { statusCode: 0, setHeader() {}, end: (x) => chunks.push(x), locals: {} };
-  await handleIdeasBulkDelete(req, res, { redactSecrets: (s) => s });
-  return { status: res.statusCode, body: JSON.parse(Buffer.concat(chunks.map((c) => Buffer.from(c))).toString() || "{}") };
+  return {
+    req,
+    res,
+    read: () => JSON.parse(Buffer.concat(chunks.map((c) => Buffer.from(c || ""))).toString() || "{}"),
+  };
+};
+const call = async (user, body) => {
+  const m = mock("POST", "/api/ideas/bulk-delete", user, body);
+  await handleIdeasBulkDelete(m.req, m.res, { redactSecrets: (s) => s });
+  return { status: m.res.statusCode, body: m.read() };
 };
 assert.equal((await call(member, { ideaIds: [a.id] })).status, 403);
 assert.equal((await call(null, { ideaIds: [a.id] })).status, 403);
 assert.equal((await call({ email: "other.admin@cavinkare.com", role: "ADMIN" }, { ideaIds: [a.id] })).status, 403);
+
+const restoreCall = async (user, id) => {
+  const m = mock("POST", `/api/ideas/${id}/restore`, user, {});
+  await handleIdeaRestore(m.req, m.res, id, { redactSecrets: (s) => s });
+  return { status: m.res.statusCode, body: m.read() };
+};
+assert.equal((await restoreCall(member, b.id)).status, 403);
+assert.equal((await restoreCall({ email: "other.admin@cavinkare.com", role: "ADMIN" }, b.id)).status, 403);
+
+const deleteCall = async (user, id) => {
+  const m = mock("DELETE", `/api/ideas/${id}`, user, {});
+  await handleIdeaById(m.req, m.res, id, { sendJson: (res, status, body) => { res.statusCode = status; res.end(JSON.stringify(body)); }, redactSecrets: (s) => s });
+  return { status: m.res.statusCode, body: m.read() };
+};
+assert.equal((await deleteCall(member, a.id)).status, 403);
+
+const speed = await live.createProposition({ submitterDepartment: "CIA", submitterName: "speed" });
+await live.updateProposition(speed.id, { ...speed, name: "speed", ideaDescription: "s" });
+const t1 = Date.now();
+await softDeleteOneIdea(admin, speed.id, "");
+assert.ok(Date.now() - t1 < 1000, `single delete took ${Date.now() - t1}ms`);
 
 await live.deleteProposition(a.id, admin.email);
 await live.closeDatabase().catch(() => {});
