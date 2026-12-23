@@ -81,7 +81,13 @@ function assertLayout(card, pages) {
     card.biggestGap ? "BIGGESTGAP" : "",
     card.biggestGap,
     "SCOREBYFILTER",
-    ...card.filters.flatMap((f) => [f.key, `${f.score}/${f.max}`, f.reason]),
+    ...card.filters.flatMap((f) => [
+      f.key,
+      `${f.score}/${f.max}`,
+      f.reason,
+      f.wrong ? `Why it failed:${f.wrong}` : "",
+      f.fix ? `How to improve:${f.fix}` : "",
+    ]),
   ].filter((line) => squash(line));
   let cursor = 0;
   for (const line of order) {
@@ -162,6 +168,36 @@ const olderPages = await pagesOf(olderPdf.body);
 assertLayout(olderCard, olderPages);
 assert.ok(squash(olderPages.join("\n")).includes(squash(FALLBACK)), "older record shows the improvement fallback");
 assert.equal(pdfinfoPages(olderPdf.body, "older.pdf"), 1);
+
+const cutoffCard = scorecardFromRecord(ideas.cutoff);
+assert.equal(cutoffCard.filters[0].wrong, "no benefit or benchmark");
+assert.equal(cutoffCard.filters[0].fix, "define them.");
+assert.equal(cutoffCard.filters[0].reason, "No benefit, no benchmark; a small single-dose serum.");
+const cutoffPdf = await buildSkillDownload("output", [ideas.cutoff]);
+const cutoffText = squash((await pagesOf(cutoffPdf.body)).join("\n"));
+assert.ok(cutoffText.includes(squash("Why it failed: no benefit or benchmark")));
+assert.ok(cutoffText.includes(squash("How to improve: define them.")));
+assert.ok(cutoffText.includes(squash("No benefit, no benchmark; a small single-dose serum.")));
+assert.equal(pdfinfoPages(cutoffPdf.body, "cutoff-advice.pdf"), 1);
+
+const kept = {
+  ...ideas.longest,
+  ideaId: "sf_keep_as_is",
+  proposition: "Long report with unchanged filters",
+  reportMarkdown: `${ideas.longest.reportMarkdown}\nF1: 13/20. Wrong: niche warm occasion. Fix: keep as is.\nF2: 1/20. Wrong: margin gate fails. Fix: declare COGS and margin.\nF3: 6.5/20. Wrong: price is unproven. Fix: state why volume holds.\nF4: 12.5/20. Wrong: seasonal occasion. Fix: keep as is.\nF5: 2.5/20. Wrong: no revenue bridge. Fix: build the funnel.`,
+};
+const keptCard = scorecardFromRecord(kept);
+assert.equal(keptCard.filters[0].fix, "Nothing to fix");
+assert.equal(keptCard.filters[0].wrong, "niche warm occasion.");
+assert.equal(keptCard.filters[1].fix, "declare COGS and margin.");
+const keptPdf = await buildSkillDownload("output", [kept]);
+const keptPages = await pagesOf(keptPdf.body);
+assert.equal(keptPages.length, 1, "keep-as-is report stays on one page");
+const keptText = squash(keptPages.join("\n"));
+assert.ok(keptText.includes(squash("Why it failed: niche warm occasion.")));
+assert.ok(keptText.includes(squash("How to improve: Nothing to fix")));
+assert.equal(keptText.includes(squash("keep as is")), false, "Keep as is is shown as Nothing to fix");
+assert.equal(pdfinfoPages(keptPdf.body, "keep-as-is.pdf"), 1);
 
 const bulkDocs = [ideas.longest, ideas.shortest, ideas.cutoff];
 for (const [i, doc] of bulkDocs.entries()) {
