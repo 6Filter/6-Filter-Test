@@ -1,6 +1,6 @@
 /**
- * Logs Output PDF: one A4 scorecard page per idea, copied from the stored record.
- * WHY and IMPROVE come from the saved report and are not rewritten.
+ * Logs Output PDF: one A4 screening-report page per idea, copied from the stored record.
+ * WHY, IMPROVE and Weight come from the saved record and are not rewritten.
  */
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -62,36 +62,43 @@ function reportLine(md, label) {
   return match ? match[1].trim() : "";
 }
 
-function assertScorecard(card, pages) {
+function assertLayout(card, pages) {
   assert.equal(pages.length, 1, "each idea PDF has exactly 1 page");
-  const flat = squash(pages.join("\n"));
-  assert.ok(flat.length >= 100, "the page holds the scorecard, not a footer alone");
-  const lines = [
+  const text = pages.join("\n");
+  const flat = squash(text);
+  assert.ok(flat.length >= 100, "the page holds the screening report");
+  const order = [
+    "SIX-FILTER SCREENING REPORT",
     card.proposition,
-    card.division,
-    card.owner,
-    card.team,
-    card.date,
+    card.weight ? `Weight:${card.weight}` : "",
+    card.division ? `Division${card.division}` : "",
     String(card.score),
     card.verdict,
-    card.whyTitle,
+    "WHY",
     card.why,
-    "What to do to improve",
+    "HOWTOIMPROVE",
     ...(card.improvePoints.length ? card.improvePoints : [FALLBACK]),
-    ...card.filters.flatMap((f) => [f.key, `${f.score}/${f.max}`, f.reason]),
+    card.biggestGap ? "BIGGESTGAP" : "",
     card.biggestGap,
-    card.assumptions,
-    ...card.cutoff,
-    ...card.gate,
-    `Generated from the saved record ${card.ideaId} v${card.version}`,
-    "Page 1 of 1",
-  ];
-  for (const line of lines) {
+    "SCOREBYFILTER",
+    ...card.filters.flatMap((f) => [f.key, `${f.score}/${f.max}`, f.reason]),
+  ].filter((line) => squash(line));
+  let cursor = 0;
+  for (const line of order) {
     const piece = squash(line);
-    if (!piece) continue;
-    assert.ok(flat.includes(piece), `scorecard line missing from PDF: ${String(line).slice(0, 80)}`);
+    const at = flat.indexOf(piece, cursor);
+    assert.ok(at >= 0, `layout line missing or out of order: ${String(line).slice(0, 80)}`);
+    cursor = at + piece.length;
   }
   assert.equal(card.filters.length, 5);
+  if (card.weight) {
+    const weightAt = flat.indexOf(squash(`Weight:${card.weight}`));
+    const titleAt = flat.indexOf(squash(card.proposition));
+    const divisionAt = card.division ? flat.indexOf(squash(`Division${card.division}`)) : flat.length;
+    assert.ok(weightAt > titleAt && weightAt < divisionAt, "weight line sits under the title and above the metadata row");
+  } else {
+    assert.equal(flat.includes("Weight:"), false, "a record with no weight omits the weight line");
+  }
 }
 
 for (const name of ["longest", "shortest", "cutoff", "gate"]) {
@@ -101,15 +108,31 @@ for (const name of ["longest", "shortest", "cutoff", "gate"]) {
   const built = await buildSkillDownload("output", [doc]);
   assert.equal(built.body.subarray(0, 4).toString(), "%PDF");
   const pages = await pagesOf(built.body);
-  assertScorecard(card, pages);
+  assertLayout(card, pages);
   assert.equal(pdfinfoPages(built.body, `${name}.pdf`), 1, `${name} PDF is exactly 1 page`);
-  if (name === "cutoff") assert.ok(card.cutoff.length, "cutoff line is present on the cutoff record");
-  if (name === "gate") assert.ok(card.gate.length, "gate note is present on the gate record");
   if (name === "shortest" || name === "longest") {
     assert.ok(card.why && card.improve, `${name} idea has why and improve`);
     for (const f of card.filters) assert.ok(f.reason, `${name} ${f.key} has a reason`);
   }
 }
+
+const weighted = { ...ideas.shortest, gramClass: "100g" };
+const weightedCard = scorecardFromRecord(weighted);
+assert.equal(weightedCard.weight, "100g");
+const weightedPdf = await buildSkillDownload("output", [weighted]);
+const weightedPages = await pagesOf(weightedPdf.body);
+assertLayout(weightedCard, weightedPages);
+assert.equal(pdfinfoPages(weightedPdf.body, "weighted.pdf"), 1);
+
+const reportWeight = {
+  ...ideas.shortest,
+  gramClass: "",
+  reportMarkdown: `${ideas.shortest.reportMarkdown}\nWeight: 10g`,
+};
+assert.equal(scorecardFromRecord(reportWeight).weight, "10g");
+const reportWeightPdf = await buildSkillDownload("output", [reportWeight]);
+assertLayout(scorecardFromRecord(reportWeight), await pagesOf(reportWeightPdf.body));
+assert.equal(pdfinfoPages(reportWeightPdf.body, "report-weight.pdf"), 1);
 
 const saved = ideas.shortest;
 const savedWhy = reportLine(saved.reportMarkdown, "WHY");
@@ -117,10 +140,10 @@ const savedImprove = reportLine(saved.reportMarkdown, "IMPROVE");
 const savedPdf = await buildSkillDownload("output", [saved]);
 const savedText = (await pagesOf(savedPdf.body)).join("\n");
 assert.ok(savedWhy && savedImprove, "the saved report has WHY and IMPROVE lines");
-assert.match(savedText, /Why it failed/);
-assert.match(savedText, /What to do to improve/);
-assert.ok(squash(savedText).includes(squash(savedWhy)), "PDF why text matches the Logs report");
-assert.ok(squash(savedText).includes(squash(savedImprove)), "PDF improve text matches the Logs report");
+assert.ok(squash(savedText).includes(squash("WHY")));
+assert.ok(squash(savedText).includes(squash("HOW TO IMPROVE")));
+assert.ok(squash(savedText).includes(squash(savedWhy)), "PDF why text matches the saved report");
+assert.ok(squash(savedText).includes(squash(savedImprove)), "PDF improve text matches the saved report");
 assert.equal(pdfinfoPages(savedPdf.body, "saved.pdf"), 1);
 
 const older = {
@@ -133,20 +156,23 @@ const older = {
 };
 const olderCard = scorecardFromRecord(older);
 assert.equal(olderCard.improve, "");
+assert.equal(olderCard.weight, "");
 const olderPdf = await buildSkillDownload("output", [older]);
-const olderText = (await pagesOf(olderPdf.body)).join("\n");
-assert.match(olderText, /Why it failed/);
-assert.ok(squash(olderText).includes(squash("The upgrade has no stated benefit against the benchmark.")));
-assert.match(olderText, /What to do to improve/);
-assert.ok(olderText.includes(FALLBACK), "older record shows the improvement fallback");
-assert.equal((await pagesOf(olderPdf.body)).length, 1);
+const olderPages = await pagesOf(olderPdf.body);
+assertLayout(olderCard, olderPages);
+assert.ok(squash(olderPages.join("\n")).includes(squash(FALLBACK)), "older record shows the improvement fallback");
 assert.equal(pdfinfoPages(olderPdf.body, "older.pdf"), 1);
 
-const bulk = await buildSkillDownload("output", [ideas.cutoff]);
-assert.equal(pdfinfoPages(bulk.body, "bulk-one.pdf"), 1);
+const bulkDocs = [ideas.longest, ideas.shortest, ideas.cutoff];
+for (const [i, doc] of bulkDocs.entries()) {
+  const built = await buildSkillDownload("output", [doc]);
+  assert.equal(pdfinfoPages(built.body, `bulk-${i}.pdf`), 1, "each bulk Output PDF is exactly 1 page");
+}
+const month = await buildSkillDownload("month-output", bulkDocs, "2026-12");
+assert.equal(pdfinfoPages(month.body, "month-output.pdf"), bulkDocs.length, "month Output PDF keeps one page per idea");
 const bulkPoints = scorecardFromRecord(ideas.cutoff).improvePoints;
 assert.equal(bulkPoints.length, 3, "each improve point is kept");
-const bulkText = (await pagesOf(bulk.body)).join("\n");
+const bulkText = (await pagesOf((await buildSkillDownload("output", [ideas.cutoff])).body)).join("\n");
 for (const point of bulkPoints) assert.ok(squash(bulkText).includes(squash(point)), `improve point missing: ${point}`);
 
 const excel = await buildSkillDownload("inputs-xlsx", [ideas.shortest]);
