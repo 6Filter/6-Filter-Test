@@ -199,6 +199,27 @@ assert.ok(keptText.includes(squash("How to improve: Nothing to fix")));
 assert.equal(keptText.includes(squash("keep as is")), false, "Keep as is is shown as Nothing to fix");
 assert.equal(pdfinfoPages(keptPdf.body, "keep-as-is.pdf"), 1);
 
+const mixed = {
+  ...ideas.shortest,
+  ideaId: "sf_mixed_fix",
+  proposition: "Mixed reason and fix",
+  reportMarkdown: "SCORE: 58/100. VERDICT: WATCH.\nWHY: Margin clears the floor, but revenue is an estimate.\nIMPROVE: Name one attribute.\nF1: 9.5/20. Growth fine, differentiation 0.5/4. Fix: name a benchmark-beating attribute.\nF2: 14/20. Margin 63.8% calculated at Rs 349. Fix: keep as is, add a costed lever.\nF3: 7/20. Crowded segment, no volume-loss reasoning. Fix: state why volume holds.\nF4: 14/20. Format stable. Fix: keep as is.\nF5: 14.5/20. Estimated Year-3 Rs 26.8 Cr against Rs 25 Cr target. Fix: declare your own reach model.",
+};
+const mixedCard = scorecardFromRecord(mixed);
+assert.equal(mixedCard.filters[0].reason, "Growth fine, differentiation 0.5/4.");
+assert.equal(mixedCard.filters[0].fix, "name a benchmark-beating attribute.");
+assert.equal(mixedCard.filters[1].fix, "keep as is, add a costed lever.");
+assert.equal(mixedCard.filters[3].reason, "Format stable.");
+assert.equal(mixedCard.filters[3].fix, "Nothing to fix");
+const mixedPdf = await buildSkillDownload("output", [mixed]);
+const mixedPages = await pagesOf(mixedPdf.body);
+assert.equal(mixedPages.length, 1, "mixed reason report stays on one page");
+const mixedText = squash(mixedPages.join("\n"));
+assert.ok(mixedText.includes(squash("Format stable.")));
+assert.ok(mixedText.includes(squash("How to improve: Nothing to fix")));
+assert.equal(mixedText.includes(squash("Fix: keep as is")), false, "the bar reason does not repeat the saved fix");
+assert.equal(pdfinfoPages(mixedPdf.body, "mixed.pdf"), 1);
+
 const bulkDocs = [ideas.longest, ideas.shortest, ideas.cutoff];
 for (const [i, doc] of bulkDocs.entries()) {
   const built = await buildSkillDownload("output", [doc]);
