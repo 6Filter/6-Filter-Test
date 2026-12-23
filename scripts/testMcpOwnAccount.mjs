@@ -221,7 +221,7 @@ const registered = await http({
   body: { redirect_uris: ["http://127.0.0.1/callback"] },
 });
 const client = JSON.parse(registered.raw);
-const page = await http({ method: "GET", url: `/mcp/oauth/authorize?client_id=${client.client_id}&redirect_uri=${encodeURIComponent("http://127.0.0.1/callback")}&code_challenge=abc&code_challenge_method=S256&state=s` });
+const page = await http({ method: "GET", url: `/mcp/oauth/authorize?response_type=code&client_id=${client.client_id}&redirect_uri=${encodeURIComponent("http://127.0.0.1/callback")}&code_challenge=abc&code_challenge_method=S256&state=s` });
 check("the sign-in page asks for a work email and has no key field", page.statusCode === 200 && /name="email"/.test(page.raw) && !/name="(api[_-]?key|password|token)"/i.test(page.raw));
 const verifier = randomBytes(32).toString("base64url");
 const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -310,7 +310,7 @@ const loop = await http({ method: "POST", url: "/mcp/oauth/register", body: { re
 const loopClient = JSON.parse(loop.raw);
 const loopAuth = await http({
   method: "GET",
-  url: `/mcp/oauth/authorize?client_id=${loopClient.client_id}&redirect_uri=${encodeURIComponent("http://localhost:4477/callback")}&code_challenge=abc&code_challenge_method=S256&state=loop`,
+  url: `/mcp/oauth/authorize?response_type=code&client_id=${loopClient.client_id}&redirect_uri=${encodeURIComponent("http://localhost:4477/callback")}&code_challenge=abc&code_challenge_method=S256&state=loop`,
   headers: { cookie: `primus_session=${encodeURIComponent(adminToken)}` },
 });
 check("Claude's loopback callback is accepted", loopAuth.statusCode === 302 && String(loopAuth.headers.location || "").startsWith("http://localhost:4477/callback"));
@@ -321,24 +321,29 @@ const discoveredJson = JSON.parse(discovered.raw || "{}");
 const claudeId = "https://claude.ai/oauth/mcp-oauth-client-metadata";
 const claudeAuth = await http({
   method: "GET",
-  url: `/mcp/oauth/authorize?client_id=${encodeURIComponent(claudeId)}&redirect_uri=${encodeURIComponent("https://claude.ai/api/mcp/auth_callback")}&code_challenge=abc&code_challenge_method=S256&state=claude`,
+  url: `/mcp/oauth/authorize?response_type=code&client_id=${encodeURIComponent(claudeId)}&redirect_uri=${encodeURIComponent("https://claude.ai/api/mcp/auth_callback")}&code_challenge=abc&code_challenge_method=S256&state=claude`,
   headers: { cookie: `primus_session=${encodeURIComponent(adminToken)}` },
 });
 const claudeBad = await http({
   method: "GET",
-  url: `/mcp/oauth/authorize?client_id=${encodeURIComponent(claudeId)}&redirect_uri=${encodeURIComponent("https://evil.example/callback")}&code_challenge=abc&code_challenge_method=S256&state=claude`,
+  url: `/mcp/oauth/authorize?response_type=code&client_id=${encodeURIComponent(claudeId)}&redirect_uri=${encodeURIComponent("https://evil.example/callback")}&code_challenge=abc&code_challenge_method=S256&state=claude`,
   headers: { cookie: `primus_session=${encodeURIComponent(adminToken)}` },
 });
 check("opening the connector address in a browser explains how to add it", visit.statusCode === 200 && /Connectors/.test(visit.raw) && /\/mcp/.test(visit.raw) && !/POST JSON-RPC/.test(visit.raw));
 check("a connector probe is asked to sign in", plain.statusCode === 401 && /oauth-protected-resource/.test(String(plain.headers["www-authenticate"] || "")));
 check("Claude's published identity can sign in", discoveredJson.client_id_metadata_document_supported === true && claudeAuth.statusCode === 302 && String(claudeAuth.headers.location || "").startsWith("https://claude.ai/api/mcp/auth_callback"));
 check("a published identity cannot redirect elsewhere", claudeBad.statusCode === 400 && !claudeBad.headers.location);
-const chatgptReg = await http({
+const chatgptStable = await http({
   method: "POST",
   url: "/mcp/oauth/register",
-  body: { redirect_uris: ["https://chatgpt.com/connector/oauth/{id}", "https://www.chatgpt.com/connector/oauth/{id}"] },
+  body: { redirect_uris: ["https://chatgpt.com/connector_platform_oauth_redirect"] },
 });
-const chatgptOk = await http({
+const chatgptCallback = await http({
+  method: "POST",
+  url: "/mcp/oauth/register",
+  body: { redirect_uris: ["https://chatgpt.com/connector/oauth/callback-probe"] },
+});
+const chatgptOther = await http({
   method: "POST",
   url: "/mcp/oauth/register",
   body: { redirect_uris: ["https://chatgpt.com/api/mcp/auth_callback"] },
@@ -346,12 +351,17 @@ const chatgptOk = await http({
 const chatgptWww = await http({
   method: "POST",
   url: "/mcp/oauth/register",
-  body: { redirect_uris: ["https://www.chatgpt.com/api/mcp/auth_callback"] },
+  body: { redirect_uris: ["https://www.chatgpt.com/connector/oauth/callback-probe"] },
+});
+const chatgptBrace = await http({
+  method: "POST",
+  url: "/mcp/oauth/register",
+  body: { redirect_uris: ["https://chatgpt.com/connector/oauth/{id}"] },
 });
 check(
-  "ChatGPT redirect hosts chatgpt.com and www.chatgpt.com are accepted",
-  chatgptOk.statusCode === 201 && chatgptWww.statusCode === 201,
-  `ok=${chatgptOk.statusCode} www=${chatgptWww.statusCode} brace=${chatgptReg.statusCode}`
+  "ChatGPT registration accepts only the two callback URLs",
+  chatgptStable.statusCode === 201 && chatgptCallback.statusCode === 201 && chatgptOther.statusCode === 400 && chatgptWww.statusCode === 400 && chatgptBrace.statusCode === 400,
+  `stable=${chatgptStable.statusCode} callback=${chatgptCallback.statusCode} other=${chatgptOther.statusCode} www=${chatgptWww.statusCode} brace=${chatgptBrace.statusCode}`
 );
 const stream = await http({ method: "GET", url: "/mcp", headers: { accept: "text/event-stream" } });
 check("a streaming client keeps the connector response", stream.statusCode === 401);
@@ -449,7 +459,7 @@ const pilotStart = new URLSearchParams({
   redirect_uri: "http://127.0.0.1/callback",
   code_challenge: challenge,
   code_challenge_method: "S256",
-  state: "pilot",
+  state: "pilot-refuse",
   response_type: "code",
 });
 const pilotRefused = await http({
