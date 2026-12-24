@@ -304,6 +304,36 @@ function delPanel(){
   +'<button class="btn" id="delx"'+(DEL.busy?" disabled":"")+'>Cancel</button></div></div>';
 }
 const BN=["Excellent","Good","Average","Bad","Very bad","Pathetic"],BK=["excellent","good","average","bad","verybad","pathetic"];
+const TR={team:"",division:"",period:"monthly",year:""};
+const BC=["#1f7a3d","#3d8f5a","#b7791f","#c46b2c","#b3261e","#6b2d2d"];
+function trendYear(){return TR.year||new Date(Date.now()+19800000).toISOString().slice(0,4)}
+function trendKey(d){const m=String(d||"").slice(0,7);if(TR.period!=="quarterly")return m;const y=m.slice(0,4),mo=Number(m.slice(5,7));return y&&mo?y+"-Q"+Math.ceil(mo/3):""}
+function trendsHtml(all){
+ const year=trendYear();
+ const teams=[...new Set(all.map(x=>x.t).filter(Boolean))].sort();
+ const divs=[...new Set(all.map(x=>x.dv).filter(Boolean))].sort();
+ const years=[...new Set(all.map(x=>String(x.d||"").slice(0,4)).filter(Boolean))].sort().reverse();
+ if(!years.includes(year))years.unshift(year);
+ const kept=all.filter(x=>String(x.d||"").slice(0,4)===year&&(!TR.team||x.t===TR.team)&&(!TR.division||x.dv===TR.division));
+ const groups={};kept.forEach(x=>{const k=trendKey(x.d);if(!k)return;(groups[k]=groups[k]||[]).push(x)});
+ const periods=Object.keys(groups).sort().map(k=>{const list=groups[k],n=list.length,counts=[0,0,0,0,0,0];list.forEach(x=>{counts[bi(x.s)]++});
+  const avg=n?Math.round(list.reduce((a,x)=>a+x.s,0)/n*10)/10:0;
+  return {key:k,n,avg,low:n>0&&n<5,share:counts.map(c=>n?Math.round(c/n*1000)/10:0)}});
+ let h='<div class="sec" data-testid="trends-panel"><h3>Trends</h3><div class="bar">'
+  +'<select id="tyear">'+years.map(y=>'<option'+(y===year?" selected":"")+' value="'+y+'">'+y+'</option>').join("")+'</select>'
+  +'<select id="tperiod"><option value="monthly"'+(TR.period==="monthly"?" selected":"")+'>Monthly</option><option value="quarterly"'+(TR.period==="quarterly"?" selected":"")+'>Quarterly</option></select>'
+  +'<select id="tteam"><option value="">All teams</option>'+teams.map(t=>'<option'+(t===TR.team?" selected":"")+' value="'+esc(t)+'">'+esc(t)+'</option>').join("")+'</select>'
+  +'<select id="tdiv"><option value="">All divisions</option>'+divs.map(t=>'<option'+(t===TR.division?" selected":"")+' value="'+esc(t)+'">'+esc(t)+'</option>').join("")+'</select></div>';
+ if(!periods.length)return h+'<div class="mu">No ideas in '+esc(year)+'.</div></div>';
+ const W=640,H=180,pad=28,inner=W-pad*2,step=periods.length>1?inner/(periods.length-1):0;
+ h+='<svg class="chart" viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Share of ideas in each score band">';
+ BK.forEach((b,bi0)=>{const pts=periods.map((p,i)=>{const x=pad+(periods.length>1?i*step:inner/2);const y=H-pad-(p.share[bi0]/100)*(H-pad*2);return x.toFixed(1)+","+y.toFixed(1)}).join(" ");
+  h+='<polyline fill="none" stroke="'+BC[bi0]+'" stroke-width="2" points="'+pts+'"/>'});
+ periods.forEach((p,i)=>{const x=pad+(periods.length>1?i*step:inner/2);h+='<text x="'+x.toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle">'+esc(p.key)+'</text>'});
+ h+='</svg><div class="mu">'+BN.map((n,i)=>'<span style="color:'+BC[i]+'">'+n+'</span>').join(" · ")+'</div>';
+ h+='<table class="bt"><thead><tr><th>Period</th><th>Ideas</th><th>Average score</th>'+BN.map(n=>'<th>'+n+'</th>').join("")+'<th></th></tr></thead><tbody>';
+ periods.forEach(p=>{h+='<tr><td>'+esc(p.key)+'</td><td>'+p.n+'</td><td>'+p.avg+'</td>'+p.share.map(s=>'<td>'+s+'%</td>').join("")+'<td>'+(p.low?"Low sample":"")+'</td></tr>'});
+ return h+'</tbody></table></div>'}
 const bi=x=>x>80?0:x>=60?1:x>=50?2:x>=30?3:x>=20?4:5; /* labels for this dashboard only, never a verdict */
 const S={per:"all",team:"",year:"",month:"",v:""};
 const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
@@ -366,7 +396,7 @@ function stats(){
  const filt=statsFilters(st,yrs,mos,teamsAll);
  const scope=statsScopeLabel();
  const today=(()=>{const d=new Date(Date.now()+19800000);const m=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()];return String(d.getUTCDate()).padStart(2,"0")+" "+m.toUpperCase()+" "+d.getUTCFullYear()})();
- if(!st.total)return filt+'<div class="note">No ideas yet</div>';
+ if(!st.total)return filt+'<div class="note">No ideas yet</div>'+trendsHtml(all);
  const useServer=!S.team&&!S.year&&!S.month&&S.per==="all"&&!S.v;
  const total=useServer?st.total:cur.length;
  const go=useServer?st.go:cur.filter(x=>x.v==="G").length;
@@ -400,6 +430,7 @@ function stats(){
   +'<div class="sg-tile mid"><b>Clearance rate</b>'+goPct+'% · WATCH rate '+watchPct+'%</div></div></div></div>';
  const rec=statsRecText(st);
  if(rec)h+='<div class="sg-rec"><b>Insights:</b> '+esc(rec)+'</div>';
+ h+=trendsHtml(all);
  return h;
 }
 const V={email:"",sent:false,busy:false,msg:""};
@@ -455,6 +486,7 @@ document.addEventListener("change",e=>{
  if(e.target.classList&&e.target.classList.contains("sel")){const rid=e.target.dataset.id;if(e.target.checked)SEL.add(rid);else SEL.delete(rid);return render()}
  if(id==="selall"){const rows=base().filter(r=>pill==="ALL"||(pill==="BH"?r.bh==="awaiting_business_head":pill==="RS"?r.rs>0:r.v===pill));if(e.target.checked)rows.forEach(r=>SEL.add(r.id));else rows.forEach(r=>SEL.delete(r.id));return render()}
  if(id==="showdel"){SHOWDEL=!!e.target.checked;SEL.clear();DEL=null;return goView(tab==="stats"?"stats":"logs")}
+ if(id==="tyear"){TR.year=e.target.value;return render()}if(id==="tperiod"){TR.period=e.target.value;return render()}if(id==="tteam"){TR.team=e.target.value;return render()}if(id==="tdiv"){TR.division=e.target.value;return render()}
  if(id==="steam"){S.team=e.target.value;return render()}if(id==="syear"){S.year=e.target.value;S.month="";S.per="all";return render()}if(id==="smonth"){S.month=e.target.value;S.per="all";return render()}if(id==="year"){F.year=e.target.value;if(F.month&&F.year&&F.month.slice(0,4)!==F.year)F.month="";return render()}if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}
 });
 function adopt(r){const d=r&&r.structuredContent;if(d){take({structuredContent:d});return true}return false}

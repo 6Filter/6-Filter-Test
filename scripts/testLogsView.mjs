@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { buildLogsPayload, buildHomePayload, LOGS_HTML, LOGS_URI } from "../lib/skillLogsView.js";
-assert.equal(LOGS_URI, "ui://six-filter-test/logs-v37.html");
+assert.equal(LOGS_URI, "ui://six-filter-test/logs-v38.html");
 assert.match(LOGS_HTML, /Compare/);
 assert.match(LOGS_HTML, /compare_idea_versions/);
 assert.match(LOGS_HTML, /Delete idea/);
@@ -10,6 +10,9 @@ assert.match(LOGS_HTML, /restore_idea/);
 assert.match(LOGS_HTML, /This hides the idea from Logs and Stats for everyone/);
 assert.match(LOGS_HTML, /min 15 characters/);
 assert.match(LOGS_HTML, /Stats at a glance/);
+assert.match(LOGS_HTML, /Trends/);
+assert.match(LOGS_HTML, /Low sample/);
+assert.match(LOGS_HTML, /All divisions/);
 assert.match(LOGS_HTML, /Filter strength · marker is the critical line at 10/);
 assert.match(LOGS_HTML, /Insights:/);
 assert.doesNotMatch(LOGS_HTML, /More breakdowns/);
