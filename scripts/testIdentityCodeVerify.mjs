@@ -9,11 +9,14 @@ if (!/@(127\.0\.0\.1|localhost)[:/]/.test(url)) {
   console.log("SKIP testIdentityCodeVerify — set a local TEST_DATABASE_URL");
   process.exit(0);
 }
-process.env.DATABASE_URL = url;
 process.env.REQUIRE_AUTH = "true";
 process.env.SESSION_SECRET ||= "test-secret-test-secret-test-secret";
 process.env.LOGIN_CODE_SECRET ||= "test-login-code-secret";
 process.env.SLACK_BOT_TOKEN = "xoxb-test";
+const { openSuiteDatabase } = await import("./pgSuiteDb.mjs");
+const suite = await openSuiteDatabase(url);
+process.env.DATABASE_URL = suite.url;
+process.env.PRIMUS_SCHEMA = suite.name;
 
 const slackPosts = [];
 const realFetch = globalThis.fetch;
@@ -33,6 +36,7 @@ const { initDb, query } = await import("../lib/db.js");
 const { callSkillTool } = await import("../lib/skillScreenings.js");
 const { hmacLoginCode } = await import("../lib/loginCodes.js");
 
+try {
 await initDb();
 const account = { id: "form-host", name: "Claude Shared", email: "form-host@t.test", role: "BM", team: "CIA" };
 await query(
@@ -90,3 +94,6 @@ assert.equal(home.__ui.view, "menu");
 assert.equal(home.__ui.me.name, "Asha Rao");
 
 console.log("PASS testIdentityCodeVerify");
+} finally {
+  await suite.drop();
+}
