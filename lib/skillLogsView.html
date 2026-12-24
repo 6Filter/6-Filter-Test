@@ -375,11 +375,12 @@ function stats(){
  if(rec)h+='<div class="sg-rec"><b>Insights:</b> '+esc(rec)+'</div>';
  return h;
 }
-const V={email:"",sent:false,busy:false,msg:""};
+const V={email:"",code:"",sent:false,busy:false,msg:""};
+function codeText(v){return String(v==null?"":v).trim()}
 function verifyHtml(){
  return '<div class="sec"><h3>Verify your email</h3><p class="mu" style="margin:0 0 8px">Enter your CavinKare work email. A one-time code is sent to you on Slack. This confirms who you are and fills in your name and team, so your ideas, logs and stats are yours.</p>'
   +'<div class="bar"><input id="em" type="email" class="q" placeholder="name@cavinkare.com" value="'+esc(V.email)+'" autocomplete="email"><button class="btn p" id="vsend"'+(V.busy?" disabled":"")+'>'+(V.sent?"Send a new code":"Send code")+'</button></div>'
-  +(V.sent?'<p class="mu" style="margin:6px 0">Now type the 6-digit code from Slack.</p><div class="bar"><input id="cd" class="q" inputmode="numeric" maxlength="6" placeholder="6-digit code"><button class="btn p" id="vver">Verify</button></div>':'')
+  +(V.sent?'<p class="mu" style="margin:6px 0">Now type the 6-digit code from Slack.</p><div class="bar"><input id="cd" class="q" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="6-digit code" value="'+esc(V.code)+'"><button class="btn p" id="vver"'+(V.busy?" disabled":"")+'>Verify</button></div>':'')
   +'<div class="mu" id="vmsg">'+esc(V.msg)+'</div></div>';
 }
 function menuHtml(){
@@ -419,6 +420,7 @@ document.addEventListener("input",e=>{
  if(e.target.id==="ghemails"&&GHOST){GHOST.emails=e.target.value;const b=$("ghgo");if(b)b.textContent="Send ("+ghostCount()+"/10)"}
  if(e.target.id==="q"){F.q=e.target.value;render()}
  if(e.target.id==="em")V.email=e.target.value.trim();
+ if(e.target.id==="cd")V.code=codeText(e.target.value);
  if(e.target.id==="delrs"&&DEL){DEL.reason=e.target.value;DEL.msg="";const b=$("delgo");if(b){const ready=(DEL.reason||"").trim().length>=15&&!DEL.busy;b.disabled=!ready}}
 });
 document.addEventListener("change",e=>{
@@ -480,16 +482,17 @@ document.addEventListener("click",async e=>{
   catch(e){const ok2=await say("Verify my email: "+V.email+". Please send me the one-time code on Slack.","Asked Claude to send the code");V.sent=true;V.msg=ok2?"Asked Claude to send the code. Then type it below.":"Type this in the chat: Verify my email: "+V.email}
   V.busy=false;render();return}
  if(t.id==="vver"){
-  const code=($("cd")||{}).value||"";
-  if(!/^\d{6}$/.test(code.trim())){V.msg="The code has 6 digits.";return render()}
+  const code=codeText(($("cd")||{}).value||V.code);
+  V.code=code;
+  if(!/^\d{6}$/.test(code)){V.msg="The code has 6 digits.";return render()}
   V.busy=true;V.msg="Verifying...";render();
-  try{const r=await callTool("verify_identity_code",{email:V.email,code:code.trim()});
+  try{const r=await callTool("verify_identity_code",{email:String(V.email||""),code:String(code)});
    if(r.isError){V.msg=toolErr(r);V.busy=false;return render()}
-   const d=toolJson(r)||{};if(!d.identityToken){V.msg="Could not verify. Request a new code.";V.busy=false;return render()}
-   TOKEN=d.identityToken;V.busy=false;V.msg="";
-   const h=await handoff(d);if(!h)banner("Verified. If Claude asks who you are, tell it: my identity token is "+TOKEN+".");
+   const d=toolPayload(r);if(!d.identityToken){V.msg="That code is wrong.";V.busy=false;return render()}
+   TOKEN=d.identityToken;V.busy=false;V.msg="";V.code="";
+   const h=await handoff(d);if(!h)banner("Verified.");
    return goMenu()}
-  catch(e){V.busy=false;V.msg="";render();await say("My verification code for "+V.email+" is "+code.trim()+". Please verify me.","Sent your code to Claude");return}}
+  catch(e){V.busy=false;V.msg=LASTERR||"The form could not check the code. Type the code in the chat.";return render()}}
  if(t.dataset.per){S.per=t.dataset.per;S.year="";S.month="";return render()}
  if(t.dataset.sv!==undefined){S.v=t.dataset.sv;return render()}
  if(t.dataset.band){F.band=t.dataset.band;tab="logs";pill="ALL";return render()}
@@ -563,9 +566,17 @@ function note(method,params){parent.postMessage({jsonrpc:"2.0",method,params:par
 let TOKEN="",DIRECT=true,HOSTCAPS={};
 const toolText=r=>((r&&r.content)||[]).filter(c=>c.type==="text").map(c=>c.text).join("\n");
 let LASTERR="";
-async function callTool(name,args){try{const r=await req("tools/call",{name,arguments:args||{}},30000);LASTERR="";return r}catch(e){LASTERR=String(e&&e.message||e);throw e}}
+async function callTool(name,args){
+ const payload=args||{};
+ try{
+  if(window.openai&&typeof window.openai.callTool==="function"){
+   const r=await window.openai.callTool(name,payload);LASTERR="";return r||{};
+  }
+ }catch(e){LASTERR=String(e&&e.message||e)}
+ try{const r=await req("tools/call",{name,arguments:payload},30000);LASTERR="";return r}catch(e){LASTERR=String(e&&e.message||e);throw e}}
 function toolJson(r){try{return JSON.parse(toolText(r))}catch(e){return null}}
-function toolErr(r){const j=toolJson(r);return (j&&j.error)||toolText(r)||"Something went wrong."}
+function toolPayload(r){if(r&&r.structuredContent&&typeof r.structuredContent==="object"&&!Array.isArray(r.structuredContent))return r.structuredContent;return toolJson(r)||{}}
+function toolErr(r){const j=toolPayload(r);return (j&&j.error)||toolText(r)||"Something went wrong."}
 /* Tell the person what happened, and give a copy box when the chat link does not work. */
 function banner(msg,copy,lazy){const b=$("bn");if(!b)return;if(!msg){b.innerHTML="";return size()}
  const box=copy?'<textarea id="cpt" readonly>'+esc(copy)+'</textarea><div class="bar" style="margin:6px 0 0"><button class="btn p" id="cpb">Copy</button><span class="mu" id="cpm"></span></div>':"";

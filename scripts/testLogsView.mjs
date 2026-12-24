@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { buildLogsPayload, buildHomePayload, LOGS_HTML, LOGS_URI } from "../lib/skillLogsView.js";
-assert.equal(LOGS_URI, "ui://six-filter-test/logs-v34.html");
+assert.equal(LOGS_URI, "ui://six-filter-test/logs-v35.html");
 assert.match(LOGS_HTML, /Delete idea/);
 assert.match(LOGS_HTML, /Show deleted/);
 assert.match(LOGS_HTML, /delete_idea/);
