@@ -78,6 +78,31 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const DELETE_REASON = "Deleted from platform Log by admin.";
   const [downloadNote, setDownloadNote] = useState("");
   const [downloadLink, setDownloadLink] = useState(null);
+  const [ideaPage, setIdeaPage] = useState(null); // { ideaId, doc, compare, err, busy }
+  const [compare, setCompare] = useState(null); // compare payload or { err }
+
+  const openIdea = async (ideaId) => {
+    setIdeaPage({ ideaId, busy: true });
+    try {
+      const res = await fetch(`/api/skill-ideas?id=${encodeURIComponent(ideaId)}`, { credentials: "include" });
+      const j = await res.json();
+      if (!res.ok) setIdeaPage({ ideaId, err: j.error || "Could not open the idea." });
+      else setIdeaPage({ ideaId, doc: j });
+    } catch {
+      setIdeaPage({ ideaId, err: "Could not open the idea." });
+    }
+  };
+  const openCompare = async (ideaId) => {
+    setCompare({ ideaId, busy: true });
+    try {
+      const res = await fetch(`/api/skill-ideas?id=${encodeURIComponent(ideaId)}&compare=1`, { credentials: "include" });
+      const j = await res.json();
+      if (!res.ok) setCompare({ ideaId, err: j.error || "Could not compare." });
+      else setCompare(j);
+    } catch {
+      setCompare({ ideaId, err: "Could not compare." });
+    }
+  };
 
   const load = () => {
     setError("");
@@ -546,6 +571,71 @@ export default function SkillIdeasLog({ currentUser = null }) {
         </div>
       ) : null}
 
+      {ideaPage ? (
+        <div className="log-card" data-testid="idea-page" style={{ marginBottom: 12 }}>
+          <div className="log-card-head">
+            <h2 className="log-title">{ideaPage.doc?.proposition || "Idea"}</h2>
+            <button type="button" className="log-btn" onClick={() => setIdeaPage(null)}>Close</button>
+          </div>
+          {ideaPage.busy ? <p>Loading…</p> : null}
+          {ideaPage.err ? <p style={{ color: "#b3261e" }}>{ideaPage.err}</p> : null}
+          {ideaPage.doc ? (
+            <div>
+              <p>Version {ideaPage.doc.version} · {ideaPage.doc.total} / {ideaPage.doc.totalMax} · {ideaPage.doc.verdict}</p>
+              <p>{(ideaPage.doc.scores ? ["f1", "f2", "f3", "f4", "f5"].map((k, i) => `F${i + 1} ${ideaPage.doc.scores[k]?.score ?? "—"}/20`) : []).join(" · ")}</p>
+              {(ideaPage.doc.resubmissions > 0 || (ideaPage.doc.version || 0) > 1) ? (
+                <button type="button" className="log-btn" data-testid="idea-compare-btn" onClick={() => openCompare(ideaPage.ideaId)}>Compare</button>
+              ) : null}
+              <table className="log-table">
+                <tbody>
+                  {Object.entries(ideaPage.doc.inputs || {}).map(([k, v]) => (
+                    <tr key={k}><td>{k}</td><td>{String(v ?? "")}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {compare ? (
+        <div className="log-card" data-testid="compare-panel" style={{ marginBottom: 12 }}>
+          <div className="log-card-head">
+            <h2 className="log-title">Compare versions</h2>
+            <button type="button" className="log-btn" onClick={() => setCompare(null)}>Close</button>
+          </div>
+          {compare.busy ? <p>Loading…</p> : null}
+          {compare.err ? <p style={{ color: "#b3261e" }}>{compare.err}</p> : null}
+          {compare.left && compare.right ? (
+            <div>
+              <p data-testid="compare-score-change">
+                {(compare.scoreChange?.filters || []).map((f) => `${f.filter} ${f.from} to ${f.to}`).join(", ")}
+                {`, total ${compare.scoreChange.total.from} to ${compare.scoreChange.total.to}`}
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                {[compare.left, compare.right].map((side) => (
+                  <div key={side.version}>
+                    <b>Version {side.version}</b>
+                    <p>{side.filterScores.map((s, i) => `F${i + 1} ${s}/20`).join(" · ")}</p>
+                    <p>Total {side.total} / {side.totalMax} · {side.verdict}</p>
+                  </div>
+                ))}
+              </div>
+              <table className="log-table">
+                <thead><tr><th>Input</th><th>Version {compare.left.version}</th><th>Version {compare.right.version}</th></tr></thead>
+                <tbody>
+                  {(compare.fields || []).map((f) => (
+                    <tr key={f.field} style={f.changed ? { background: "#fff4d6" } : { color: "#8a8478" }}>
+                      <td>{f.field}{f.changed && f.reason ? <div>Reason: {f.reason}</div> : null}</td>
+                      <td>{f.left}</td>
+                      <td>{f.right}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {error ? <p style={{ color: "#b3261e" }}>{error}</p> : null}
       {rows === null && !error ? <p><Loader2 size={14} className="spin" /> Loading…</p> : null}
       {rows && !shown.length ? (
@@ -606,7 +696,9 @@ export default function SkillIdeasLog({ currentUser = null }) {
                     </td>
                     <td>
                       <div className="log-open log-prop-cell">
-                        <span className="log-prop-name">{r.proposition || "Untitled idea"}</span>
+                        <button type="button" className="log-prop-name" style={{ background: "none", border: 0, padding: 0, cursor: "pointer", textAlign: "left", font: "inherit" }} onClick={() => openIdea(r.ideaId)}>
+                          {r.proposition || "Untitled idea"}
+                        </button>
                         <span className="log-prop-owner">{r.submittedBy || "—"}</span>
                         {r.category || group ? <span className="log-prop-group">{r.category && group ? `${r.category} · ${group}` : r.category || group}</span> : null}
                       </div>
@@ -637,6 +729,11 @@ export default function SkillIdeasLog({ currentUser = null }) {
                     </td>
                     <td className="log-actions-cell">
                       <div className="log-row-actions">
+                        {r.resubmissions > 0 ? (
+                          <button type="button" className="log-export-btn" data-testid="compare-btn" onClick={() => openCompare(r.ideaId)}>
+                            <span>Compare</span>
+                          </button>
+                        ) : null}
                         {(canGhost || r.canGhostShare) ? (
                           <button
                             type="button"

@@ -902,6 +902,24 @@
     "src/logsBulkDownload.js\tPOST",
     "src/logsBulkDownload.js\tX-Logs-Skipped",
     "src/logsBulkDownload.js\tapplication/json",
-    "src/logsBulkDownload.js\tinclude"
+    "src/logsBulkDownload.js\tinclude",
+    "src/SkillIdeasLog.jsx\t${} ${} to ${}",
+    "src/SkillIdeasLog.jsx\t, total ${} to ${}",
+    "src/SkillIdeasLog.jsx\t/api/skill-ideas?id=${}&compare=1",
+    "src/SkillIdeasLog.jsx\t1fr 1fr",
+    "src/SkillIdeasLog.jsx\tCompare",
+    "src/SkillIdeasLog.jsx\tCompare versions",
+    "src/SkillIdeasLog.jsx\tCould not compare.",
+    "src/SkillIdeasLog.jsx\tCould not open the idea.",
+    "src/SkillIdeasLog.jsx\tF${} ${}/20",
+    "src/SkillIdeasLog.jsx\tIdea",
+    "src/SkillIdeasLog.jsx\tInput",
+    "src/SkillIdeasLog.jsx\tReason:",
+    "src/SkillIdeasLog.jsx\tTotal",
+    "src/SkillIdeasLog.jsx\tf1",
+    "src/SkillIdeasLog.jsx\tf2",
+    "src/SkillIdeasLog.jsx\tf3",
+    "src/SkillIdeasLog.jsx\tf4",
+    "src/SkillIdeasLog.jsx\tf5"
   ]
 }

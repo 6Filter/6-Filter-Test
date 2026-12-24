@@ -122,7 +122,7 @@ const rsText=r=>r.rs>0?(r.rs+" resubmission"+(r.rs===1?"":"s")):"No resubmission
 const chText=r=>r.rs>0?((r.sc>0?"Score up "+r.sc:r.sc<0?"Score down "+Math.abs(r.sc):"Score unchanged")+" after "+r.rs+" resubmission"+(r.rs===1?"":"s")):"";
 const bhText=r=>{const e=r.esc;if(e){const d=String(e.da||"").slice(0,10);return e.s==="pending"?"Escalated to "+e.to.join(", ")+": waiting":(e.s==="approved"?"Approved by ":"Rejected by ")+e.by+(d?" on "+d:"")}
  return r.bh==="awaiting_business_head"?"Waiting for business head":r.bh&&r.bh!=="skill"?"Decided by business head":"Not needed"};
-let ESC=null,VIEW=null,GHOST=null;
+let ESC=null,VIEW=null,GHOST=null,CMP=null;
 function ghostLabel(g){
  if(!g)return "—";
  if(g.status==="pending")return '<span class="mu">pending</span>'+(g.noResponse!=null?' <span class="mu">'+g.noResponse+' no response</span>':"");
@@ -161,6 +161,16 @@ function escPanel(r){
   +'<textarea id="esr" placeholder="Which filter and what evidence do you dispute? (at least 10 characters)" style="width:100%;min-height:64px;border:1px solid var(--bd);border-radius:8px;padding:6px;background:var(--in);color:var(--tx);font:inherit">'+esc(ESC.reason||"")+'</textarea>'
   +'<div class="mu" style="color:var(--ng)">'+esc(ESC.msg||"")+'</div><div class="acts"><button class="btn p" id="esgo">Notify on Slack</button><button class="btn" id="escx">Cancel</button></div></div>';
  return h}
+function comparePanel(r){
+ if(!CMP||CMP.id!==r.id)return"";
+ if(CMP.busy)return '<div class="sec" style="margin-top:8px"><div class="mu">Loading the two versions...</div></div>';
+ if(CMP.err)return '<div class="sec" style="margin-top:8px;color:var(--ng)">'+esc(CMP.err)+' <button class="btn" id="cclose">Close</button></div>';
+ const c=CMP.j||{},L=c.left||{},R=c.right||{};
+ const ch=(c.scoreChange&&c.scoreChange.filters||[]).map(f=>f.filter+" "+f.from+" to "+f.to).join(", ")+(c.scoreChange&&c.scoreChange.total?", total "+c.scoreChange.total.from+" to "+c.scoreChange.total.to:"");
+ const col=s=>'<div><b>Version '+esc(s.version)+'</b><div class="mu">'+(s.filterScores||[]).map((x,i)=>"F"+(i+1)+" "+x+"/20").join(" | ")+'</div><div>Total '+esc(s.total)+" / "+esc(s.totalMax)+" · "+esc(s.verdict)+'</div></div>';
+ let h='<div class="sec" style="margin-top:8px"><h3>Compare versions <button class="btn" id="cclose" style="float:right">Close</button></h3><div>'+esc(ch)+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0">'+col(L)+col(R)+'</div><table class="bt"><thead><tr><th>Input</th><th>Version '+esc(L.version)+'</th><th>Version '+esc(R.version)+'</th></tr></thead><tbody>';
+ (c.fields||[]).forEach(f=>{const st=f.changed?"background:#fff4d6":"color:#8a8478";h+='<tr style="'+st+'"><td>'+esc(f.field)+(f.changed&&f.reason?'<div class="mu">Reason: '+esc(f.reason)+'</div>':"")+'</td><td>'+esc(f.left)+'</td><td>'+esc(f.right)+'</td></tr>'});
+ return h+"</tbody></table></div>"}
 function reportPanel(r){
  if(!VIEW||VIEW.id!==r.id)return"";
  if(VIEW.busy)return '<div class="sec" style="margin-top:8px"><div class="mu">Loading the saved report...</div></div>';
@@ -241,6 +251,7 @@ function logs(){
    +'<td class="mu">'+ghostLabel(r.ghost)+'</td>'
    +'<td class="files">'+fileCell(r)+'</td>'
    +'<td class="acts">'
+   +(r.rs>0?'<button class="btn" data-a="cmp" data-id="'+esc(r.id)+'">Compare</button>':"")
    +(canShare&&!r.deleted?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")
    +(canDel()&&!r.deleted?'<button class="btn danger" data-a="del" data-id="'+esc(r.id)+'">Delete</button>':"")
    +(canDel()&&r.deleted?'<button class="btn" data-a="restore" data-id="'+esc(r.id)+'">Restore</button>':"")
@@ -251,13 +262,14 @@ function logs(){
     +(r.esc?'<div class="sec" style="margin-top:8px"><b>'+esc(bhText(r))+'</b><div class="mu">Filter: '+esc(r.esc.f||"ALL")+' - '+esc(r.esc.rs||"")+'</div>'+(r.esc.c?'<div style="margin-top:4px">Business Head comment: '+esc(r.esc.c)+'</div>':"")+'</div>':"")
     +(r.trail&&r.trail.length>1?'<div style="margin-top:4px"><b>'+esc(chText(r))+'</b><div class="mu">'+esc(r.trail.join("  ->  "))+'</div></div>':'')
     +'<div class="acts"><button class="btn p" data-a="view" data-id="'+esc(r.id)+'">View report</button>'
+    +(r.rs>0?'<button class="btn" data-a="cmp" data-id="'+esc(r.id)+'">Compare</button>':"")
     +(r.mine&&r.sv&&r.sv!=="GO"&&!(r.esc&&r.esc.s!=="pending")&&!r.deleted?'<button class="btn" data-a="esc" data-id="'+esc(r.id)+'">'+(r.esc?"Send to Business Head again":"Escalate to Business Head")+'</button>':"")
     +(canShare&&!r.deleted?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")
     +(r.mine&&!r.deleted?'<button class="btn" data-a="resub" data-id="'+esc(r.id)+'">Resubmit</button>':'')
     +(canDel()&&!r.deleted?'<button class="btn danger" data-a="del" data-id="'+esc(r.id)+'">Delete idea</button>':"")
     +(canDel()&&r.deleted?'<button class="btn" data-a="restore" data-id="'+esc(r.id)+'">Restore</button>':"")
     +'</div>'
-    +escPanel(r)+ghostPanel(r)+reportPanel(r)+'<div class="mu" style="margin-top:4px">PDFs use a short-lived signed link from the Files column.</div></td></tr>';
+    +escPanel(r)+ghostPanel(r)+reportPanel(r)+comparePanel(r)+'<div class="mu" style="margin-top:4px">PDFs use a short-lived signed link from the Files column.</div></td></tr>';
   }
  });
  return h+"</tbody></table>"+screeningSummary(shown);
@@ -510,6 +522,12 @@ document.addEventListener("click",async e=>{
    const j=toolJson(r)||{};VIEW={id:t.dataset.id,v:j.version,md:j.reportMarkdown};return render()}
   catch(e){VIEW=null;render();await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.'+idNote(),"Asked Claude to open the report");return}}
  if(t.id==="vclose"){VIEW=null;return render()}
+ if(t.id==="cclose"){CMP=null;return render()}
+ if(t.dataset.a==="cmp"){
+  CMP={id:t.dataset.id,busy:true};render();
+  try{const r=await callTool("compare_idea_versions",{identityToken:TOKEN,ideaId:t.dataset.id});if(r.isError){CMP={id:t.dataset.id,err:toolErr(r)};return render()}
+   CMP={id:t.dataset.id,j:toolJson(r)||{}};return render()}
+  catch(e){CMP={id:t.dataset.id,err:String(e&&e.message||e)};return render()}}
  if(t.dataset.a==="esc"){
   ESC={id:t.dataset.id,busy:true,msg:"Finding your Business Head..."};render();
   try{const r=await callTool("escalate_to_business_head",{identityToken:TOKEN,ideaId:t.dataset.id});
