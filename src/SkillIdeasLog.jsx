@@ -83,6 +83,11 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const [draft, setDraft] = useState(null); // what-if draft view
   const [draftEdits, setDraftEdits] = useState({});
   const [draftNotes, setDraftNotes] = useState({});
+  const trendYearNow = new Date(Date.now() + 19800000).toISOString().slice(0, 4);
+  const [trendTeam, setTrendTeam] = useState("");
+  const [trendDivision, setTrendDivision] = useState("");
+  const [trendPeriod, setTrendPeriod] = useState("monthly");
+  const [trendYear, setTrendYear] = useState(trendYearNow);
   const draftCall = async (action, extra = {}) => {
     const res = await fetch("/api/skill-ideas", {
       method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
@@ -150,6 +155,37 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const people = useMemo(() => [...new Set((rows || []).map((r) => r.submittedBy).filter(Boolean))].sort(), [rows]);
   const months = useMemo(() => [...new Set((rows || []).map((r) => monthOf(r.recordedAt)).filter(Boolean))].sort().reverse(), [rows]);
   const groupOf = (r) => rowCategoryGroup({ category: r.category }) || "";
+  const trends = useMemo(() => {
+    const bandOf = (x) => (x > 80 ? 0 : x >= 60 ? 1 : x >= 50 ? 2 : x >= 30 ? 3 : x >= 20 ? 4 : 5); // lock-ok: stats-label
+    const labels = ["Excellent", "Good", "Average", "Bad", "Very bad", "Pathetic"];
+    const kept = (rows || []).filter((r) => {
+      const day = r.recordedAt ? new Date(new Date(r.recordedAt).getTime() + 19800000).toISOString().slice(0, 10) : "";
+      if (!day || day.slice(0, 4) !== trendYear) return false;
+      if (trendTeam && r.submittedTeam !== trendTeam) return false;
+      if (trendDivision && r.division !== trendDivision) return false;
+      return true;
+    });
+    const groups = new Map();
+    for (const r of kept) {
+      const day = new Date(new Date(r.recordedAt).getTime() + 19800000).toISOString().slice(0, 7);
+      const key = trendPeriod === "quarterly" ? `${day.slice(0, 4)}-Q${Math.ceil(Number(day.slice(5, 7)) / 3)}` : day;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(r);
+    }
+    const periods = [...groups.keys()].sort().map((key) => {
+      const list = groups.get(key);
+      const counts = [0, 0, 0, 0, 0, 0];
+      let sum = 0;
+      for (const r of list) {
+        const s = r.totalMax ? Math.round((Number(r.total) / Number(r.totalMax)) * 100) : 0;
+        counts[bandOf(s)] += 1;
+        sum += s;
+      }
+      const n = list.length;
+      return { key, n, avg: n ? Math.round((sum / n) * 10) / 10 : 0, low: n > 0 && n < 5, share: counts.map((c) => (n ? Math.round((c / n) * 1000) / 10 : 0)) };
+    });
+    return { labels, periods, teams: [...new Set((rows || []).map((r) => r.submittedTeam).filter(Boolean))].sort(), divisions: [...new Set((rows || []).map((r) => r.division).filter(Boolean))].sort() };
+  }, [rows, trendTeam, trendDivision, trendPeriod, trendYear]);
 
   const base = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -725,6 +761,49 @@ export default function SkillIdeasLog({ currentUser = null }) {
           ) : null}
         </div>
       ) : null}
+      {rows ? <div className="log-card" data-testid="trends-panel" style={{ marginBottom: 12 }}>
+        <h2 className="log-title">Trends</h2>
+        <div className="log-scoped-filters">
+          <select aria-label="Trend year" value={trendYear} onChange={(e) => setTrendYear(e.target.value)}>
+            {[trendYearNow, String(Number(trendYearNow) - 1)].map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+          <select aria-label="Trend period" value={trendPeriod} onChange={(e) => setTrendPeriod(e.target.value)}>
+            <option value="monthly">Monthly</option>
+            <option value="quarterly">Quarterly</option>
+          </select>
+          <select aria-label="Trend team" value={trendTeam} onChange={(e) => setTrendTeam(e.target.value)}>
+            <option value="">All teams</option>
+            {trends.teams.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <select aria-label="Trend division" value={trendDivision} onChange={(e) => setTrendDivision(e.target.value)}>
+            <option value="">All divisions</option>
+            {trends.divisions.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </div>
+        <svg viewBox="0 0 640 180" width="100%" role="img" aria-label="Share of ideas in each score band">
+          {trends.labels.map((label, bi) => {
+            const step = trends.periods.length > 1 ? 584 / (trends.periods.length - 1) : 0;
+            const pts = trends.periods.map((p, i) => {
+              const x = 28 + (trends.periods.length > 1 ? i * step : 292);
+              const y = 152 - (p.share[bi] / 100) * 124;
+              return `${x},${y}`;
+            }).join(" ");
+            return <polyline key={label} fill="none" stroke={["#1f7a3d", "#3d8f5a", "#b7791f", "#c46b2c", "#b3261e", "#6b2d2d"][bi]} strokeWidth="2" points={pts} />;
+          })}
+        </svg>
+        <table className="log-table">
+          <thead><tr><th>Period</th><th>Ideas</th><th>Average score</th>{trends.labels.map((l) => <th key={l}>{l}</th>)}<th></th></tr></thead>
+          <tbody>
+            {trends.periods.map((p) => (
+              <tr key={p.key}>
+                <td>{p.key}</td><td>{p.n}</td><td>{p.avg}</td>
+                {p.share.map((s, i) => <td key={trends.labels[i]}>{s}%</td>)}
+                <td>{p.low ? "Low sample" : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div> : null}
       {error ? <p style={{ color: "#b3261e" }}>{error}</p> : null}
       {rows === null && !error ? <p><Loader2 size={14} className="spin" /> Loading…</p> : null}
       {rows && !shown.length ? (
