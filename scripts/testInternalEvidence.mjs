@@ -34,7 +34,7 @@ for (const t of INTERNAL_TABLES) await query(`DROP TABLE IF EXISTS ${t} CASCADE`
 await migrateInternalEvidenceSchema();
 
 assert.equal(INPUT_FORM_URI, "ui://six-filter-test/input-form-v34.html");
-assert.equal(LOGS_URI, "ui://six-filter-test/logs-v34.html");
+assert.equal(LOGS_URI, "ui://six-filter-test/logs-v36.html");
 
 // 1. Seeding twice: counts unchanged, no extra version row
 const s1 = await seedInternalEvidence({ loadedBy: "test", migrate: true });
