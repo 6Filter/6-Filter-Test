@@ -179,10 +179,10 @@ const lastCode = () => slackPosts.at(-1).match(/code is (\d{6})/)[1];
 await rejects(run(sh2,"request_identity_code",{email:"bad"}), /valid/);
 const rq = await run(sh2,"request_identity_code",{email:"harshini.c@cavinkare.com"});
 assert.equal(rq.sent,true); assert.match(slackPosts.at(-1),/claudecia2@cavinkare.com/);
-await rejects(run(sh2,"verify_identity_code",{email:"harshini.c@cavinkare.com",code:"000000"}), /Invalid/);
+await rejects(run(sh2,"verify_identity_code",{email:"harshini.c@cavinkare.com",code:"000000"}), /wrong/);
 const ver = await run(sh2,"verify_identity_code",{email:"harshini.c@cavinkare.com",code:lastCode()});
 assert.equal(ver.verified,true); assert.equal(ver.name,"C Harshini"); assert.equal(ver.team,"R&D"); assert.ok(ver.identityToken);
-await rejects(run(sh2,"verify_identity_code",{email:"harshini.c@cavinkare.com",code:lastCode()}), /Invalid/); // single use
+await rejects(run(sh2,"verify_identity_code",{email:"harshini.c@cavinkare.com",code:lastCode()}), /already used/); // single use
 const unknown = await run(sh2,"request_identity_code",{email:"ghost@cavinkare.com"}); // no leak, no DM
 assert.equal(unknown.sent,true);
 const n0 = slackPosts.length;
@@ -297,7 +297,7 @@ assert.ok(!(await listSkillIdeasForWeb(adminU)).some(r=>r.ideaId===bulkIdea.idea
 // in-chat logs and stats view: same visibility as the platform page, small note for Claude, data for the view
 {
   const { callSkillTool, SKILL_TOOLS } = await import("../lib/skillScreenings.js");
-  assert.ok(SKILL_TOOLS.some((t) => t.name === "open_logs_view" && t._meta?.ui?.resourceUri === "ui://six-filter-test/logs-v34.html"));
+  assert.ok(SKILL_TOOLS.some((t) => t.name === "open_logs_view" && t._meta?.ui?.resourceUri === "ui://six-filter-test/logs-v35.html"));
   for (const who of [users.peer, users.bh, users.admin]) {
     const web = await listSkillIdeasForWeb(who);
     const out = await run(who, "open_logs_view", {});
@@ -315,7 +315,7 @@ assert.ok(!(await listSkillIdeasForWeb(adminU)).some(r=>r.ideaId===bulkIdea.idea
   assert.equal(h0.__ui.view, "verify");
   const h1 = await run(sh2, "open_home", { identityToken: ver.identityToken });
   assert.equal(h1.__ui.view, "menu"); assert.ok(h1.__ui.me.name && h1.__ui.me.email, "name and email shown");
-  assert.ok(SKILL_TOOLS.some((t) => t.name === "open_home" && t._meta?.ui?.resourceUri === "ui://six-filter-test/logs-v34.html"));
+  assert.ok(SKILL_TOOLS.some((t) => t.name === "open_home" && t._meta?.ui?.resourceUri === "ui://six-filter-test/logs-v35.html"));
   assert.equal(h1.__ui.token, ver.identityToken, "page gets the session token back, so it never asks again");
   assert.equal(h0.__ui.token, undefined);
   assert.equal((await run(sh2, "open_logs_view", { identityToken: ver.identityToken, view: "logs" })).__ui.token, ver.identityToken);

@@ -34,7 +34,7 @@ async function run(hostMode) {
         if (m.params.name === "escalate_to_business_head") return reply(txt(a.confirm ? { recorded: true, sentTo: [{ name: "Boss", email: "b@x.com" }], failed: [] } : { needsConfirmation: true, businessHeads: [{ name: "Boss", email: "b@x.com" }], alreadySent: null }));
         if (m.params.name === "get_idea") return reply(txt({ version: 2, reportMarkdown: "REPORT BODY" }));
         if (m.params.name === "request_identity_code") return reply(txt({ sent: true }));
-        if (m.params.name === "verify_identity_code") return a.code === "123456" ? reply(txt({ verified: true, name: "Asha", team: "PC", email: a.email, identityToken: "tok123" })) : reply(txt({ error: "Invalid email or code." }, true));
+        if (m.params.name === "verify_identity_code") return a.code === "123456" ? reply(txt({ verified: true, name: "Asha", team: "PC", email: a.email, identityToken: "tok123" })) : reply(txt({ error: "That code is wrong." }, true));
         if (m.params.name === "open_home") return reply({ content: [{ type: "text", text: "{}" }], structuredContent: menu });
         if (m.params.name === "open_logs_view") return reply({ content: [{ type: "text", text: "{}" }], structuredContent: a.view === "stats" ? st : lg });
       }
@@ -55,7 +55,7 @@ const text = (pg) => pg.evaluate(() => document.body.innerText);
   await pg.fill("#em", "asha@x.com"); await pg.click("#vsend"); await wait(pg);
   assert.match(await text(pg), /Code sent on Slack/); assert.ok(await pg.$("#cd"), "code box shown");
   await pg.fill("#cd", "000000"); await pg.click("#vver"); await wait(pg);
-  assert.match(await text(pg), /Invalid email or code/);
+  assert.match(await text(pg), /That code is wrong/);
   await pg.fill("#cd", "123456"); await pg.click("#vver"); await wait(pg);
   assert.match(await text(pg), /Submit an idea/); assert.match(await text(pg), /Verified/);
   const ctx = await pg.evaluate(() => window.__log.ctx.map((c) => c.content[0].text).join("|"));
