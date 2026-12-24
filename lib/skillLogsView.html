@@ -122,7 +122,7 @@ const rsText=r=>r.rs>0?(r.rs+" resubmission"+(r.rs===1?"":"s")):"No resubmission
 const chText=r=>r.rs>0?((r.sc>0?"Score up "+r.sc:r.sc<0?"Score down "+Math.abs(r.sc):"Score unchanged")+" after "+r.rs+" resubmission"+(r.rs===1?"":"s")):"";
 const bhText=r=>{const e=r.esc;if(e){const d=String(e.da||"").slice(0,10);return e.s==="pending"?"Escalated to "+e.to.join(", ")+": waiting":(e.s==="approved"?"Approved by ":"Rejected by ")+e.by+(d?" on "+d:"")}
  return r.bh==="awaiting_business_head"?"Waiting for business head":r.bh&&r.bh!=="skill"?"Decided by business head":"Not needed"};
-let ESC=null,VIEW=null,GHOST=null,CMP=null;
+let ESC=null,VIEW=null,GHOST=null,CMP=null,DRAFT=null;
 function ghostLabel(g){
  if(!g)return "—";
  if(g.status==="pending")return '<span class="mu">pending</span>'+(g.noResponse!=null?' <span class="mu">'+g.noResponse+' no response</span>':"");
@@ -171,6 +171,20 @@ function comparePanel(r){
  let h='<div class="sec" style="margin-top:8px"><h3>Compare versions <button class="btn" id="cclose" style="float:right">Close</button></h3><div>'+esc(ch)+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0">'+col(L)+col(R)+'</div><table class="bt"><thead><tr><th>Input</th><th>Version '+esc(L.version)+'</th><th>Version '+esc(R.version)+'</th></tr></thead><tbody>';
  (c.fields||[]).forEach(f=>{const st=f.changed?"background:#fff4d6":"color:#8a8478";h+='<tr style="'+st+'"><td>'+esc(f.field)+(f.changed&&f.reason?'<div class="mu">Reason: '+esc(f.reason)+'</div>':"")+'</td><td>'+esc(f.left)+'</td><td>'+esc(f.right)+'</td></tr>'});
  return h+"</tbody></table></div>"}
+function draftPanel(r){
+ if(!DRAFT||DRAFT.id!==r.id)return"";
+ if(DRAFT.busy)return '<div class="sec" style="margin-top:8px"><div class="mu">Scoring the draft...</div></div>';
+ if(DRAFT.err)return '<div class="sec" style="margin-top:8px;color:var(--ng)">'+esc(DRAFT.err)+' <button class="btn" id="dclose">Close</button></div>';
+ const j=DRAFT.j||{},saved=j.saved||{},res=j.draft&&j.draft.result,inputs=(DRAFT.edits)||(j.draft&&j.draft.inputs)||saved.inputs||{};
+ let h='<div class="sec" style="margin-top:8px"><h3>Test changes <button class="btn" id="dclose" style="float:right">Close</button></h3>';
+ h+='<div>Saved version '+esc(saved.version)+": "+esc(saved.total)+" / "+esc(saved.totalMax)+" · "+esc(saved.verdict)+". Resubmissions used: "+esc(j.resubmissions)+'.</div>';
+ if(res)h+='<div data-draft-score>Draft: '+esc(res.total)+" / "+esc(res.totalMax)+" · "+esc(res.verdict)+". Calculator "+esc(res.calculator&&res.calculator.fingerprint)+'.</div>';
+ else h+='<div class="mu">The draft is not scored until you test the changes. It is not a resubmission.</div>';
+ Object.keys(saved.inputs||{}).forEach(field=>{const fixed=(j.fixedFields||[]).includes(field);const changed=String(inputs[field]||"")!==String((saved.inputs||{})[field]||"");
+  h+='<label style="display:block;margin:6px 0'+(changed?";background:#fff4d6":"")+'">'+esc(field)+(fixed?" (fixed)":changed?" (changed)":"")+'<input data-df="'+esc(field)+'" value="'+esc(inputs[field]||"")+'"'+(fixed?" disabled":"")+' style="width:100%"></label>';
+  if(changed&&j.draft)h+='<input data-dn="'+esc(field)+'" placeholder="Reason for this change" value="'+esc((DRAFT.notes||{})[field]||"")+'" style="width:100%">'});
+ h+='<div class="acts"><button class="btn p" id="dscore">Score draft</button><button class="btn" id="ddiscard">Discard draft</button>'+(r.mine?'<button class="btn" id="dsubmit">Save as resubmission</button>':"")+'</div></div>';
+ return h}
 function reportPanel(r){
  if(!VIEW||VIEW.id!==r.id)return"";
  if(VIEW.busy)return '<div class="sec" style="margin-top:8px"><div class="mu">Loading the saved report...</div></div>';
@@ -263,13 +277,14 @@ function logs(){
     +(r.trail&&r.trail.length>1?'<div style="margin-top:4px"><b>'+esc(chText(r))+'</b><div class="mu">'+esc(r.trail.join("  ->  "))+'</div></div>':'')
     +'<div class="acts"><button class="btn p" data-a="view" data-id="'+esc(r.id)+'">View report</button>'
     +(r.rs>0?'<button class="btn" data-a="cmp" data-id="'+esc(r.id)+'">Compare</button>':"")
+    +(!r.deleted?'<button class="btn" data-a="draft" data-id="'+esc(r.id)+'">Test changes</button>':"")
     +(r.mine&&r.sv&&r.sv!=="GO"&&!(r.esc&&r.esc.s!=="pending")&&!r.deleted?'<button class="btn" data-a="esc" data-id="'+esc(r.id)+'">'+(r.esc?"Send to Business Head again":"Escalate to Business Head")+'</button>':"")
     +(canShare&&!r.deleted?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")
     +(r.mine&&!r.deleted?'<button class="btn" data-a="resub" data-id="'+esc(r.id)+'">Resubmit</button>':'')
     +(canDel()&&!r.deleted?'<button class="btn danger" data-a="del" data-id="'+esc(r.id)+'">Delete idea</button>':"")
     +(canDel()&&r.deleted?'<button class="btn" data-a="restore" data-id="'+esc(r.id)+'">Restore</button>':"")
     +'</div>'
-    +escPanel(r)+ghostPanel(r)+reportPanel(r)+comparePanel(r)+'<div class="mu" style="margin-top:4px">PDFs use a short-lived signed link from the Files column.</div></td></tr>';
+    +escPanel(r)+ghostPanel(r)+reportPanel(r)+comparePanel(r)+draftPanel(r)+'<div class="mu" style="margin-top:4px">PDFs use a short-lived signed link from the Files column.</div></td></tr>';
   }
  });
  return h+"</tbody></table>"+screeningSummary(shown);
@@ -523,6 +538,20 @@ document.addEventListener("click",async e=>{
   catch(e){VIEW=null;render();await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.'+idNote(),"Asked Claude to open the report");return}}
  if(t.id==="vclose"){VIEW=null;return render()}
  if(t.id==="cclose"){CMP=null;return render()}
+ if(t.dataset.a==="draft"){
+  DRAFT={id:t.dataset.id,busy:true};render();
+  try{const r=await callTool("idea_draft",{identityToken:TOKEN,ideaId:t.dataset.id,action:"get"});if(r.isError){DRAFT={id:t.dataset.id,err:toolErr(r)};return render()}
+   const j=toolJson(r)||{};DRAFT={id:t.dataset.id,j,edits:(j.draft&&j.draft.inputs)||(j.saved&&j.saved.inputs)||{},notes:{}};return render()}
+  catch(e){DRAFT={id:t.dataset.id,err:String(e&&e.message||e)};return render()}}
+ if(t.id==="dclose"){DRAFT=null;return render()}
+ if(t.id==="dscore"||t.id==="ddiscard"||t.id==="dsubmit"){
+  const edits={},notes={};document.querySelectorAll("[data-df]").forEach(el=>{edits[el.getAttribute("data-df")]=el.value});document.querySelectorAll("[data-dn]").forEach(el=>{notes[el.getAttribute("data-dn")]=el.value});
+  const action=t.id==="dscore"?"save":t.id==="ddiscard"?"discard":"submit";
+  DRAFT={...DRAFT,busy:true,edits,notes};render();
+  try{const r=await callTool("idea_draft",{identityToken:TOKEN,ideaId:DRAFT.id,action,inputValues:edits,changeNotes:notes});if(r.isError){DRAFT={id:DRAFT.id,j:DRAFT.j,edits,notes,err:toolErr(r)};return render()}
+   const j=toolJson(r)||{};if(action==="submit"){DRAFT=null;return goView("logs")}
+   DRAFT={id:DRAFT.id,j,edits:action==="discard"?((j.saved&&j.saved.inputs)||{}):((j.draft&&j.draft.inputs)||edits),notes:{}};return render()}
+  catch(e){DRAFT={id:DRAFT.id,err:String(e&&e.message||e)};return render()}}
  if(t.dataset.a==="cmp"){
   CMP={id:t.dataset.id,busy:true};render();
   try{const r=await callTool("compare_idea_versions",{identityToken:TOKEN,ideaId:t.dataset.id});if(r.isError){CMP={id:t.dataset.id,err:toolErr(r)};return render()}

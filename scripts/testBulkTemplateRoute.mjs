@@ -16,7 +16,7 @@ import { INPUT_FORM_URI } from "../lib/skillInputForm.js";
 import { parseSpreadsheetImport, pathForHeader } from "../lib/ideaImport.js";
 
 assert.equal(INPUT_FORM_URI, "ui://six-filter-test/input-form-v34.html");
-assert.equal(LOGS_URI, "ui://six-filter-test/logs-v36.html");
+assert.equal(LOGS_URI, "ui://six-filter-test/logs-v37.html");
 assert.match(LOGS_HTML, /Download bulk template/);
 assert.match(LOGS_HTML, /ui\/open-link/);
 assert.match(LOGS_HTML, /\/templates\/6-filter-test-bulk-template\.xlsx/);

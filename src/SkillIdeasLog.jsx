@@ -80,6 +80,33 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const [downloadLink, setDownloadLink] = useState(null);
   const [ideaPage, setIdeaPage] = useState(null); // { ideaId, doc, compare, err, busy }
   const [compare, setCompare] = useState(null); // compare payload or { err }
+  const [draft, setDraft] = useState(null); // what-if draft view
+  const [draftEdits, setDraftEdits] = useState({});
+  const [draftNotes, setDraftNotes] = useState({});
+  const draftCall = async (action, extra = {}) => {
+    const res = await fetch("/api/skill-ideas", {
+      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: `draft_${action}`, ideaId: draft?.ideaId || ideaPage?.ideaId, ...extra }),
+    });
+    const j = await res.json();
+    if (!res.ok) throw new Error(j.error || "Could not update the draft.");
+    return j;
+  };
+  const openDraft = async (ideaId) => {
+    try {
+      const res = await fetch("/api/skill-ideas", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "draft_get", ideaId }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || "Could not open the draft.");
+      setDraft(j);
+      setDraftEdits(j.draft?.inputs || j.saved?.inputs || {});
+      setDraftNotes({});
+    } catch (e) {
+      setError(e.message || "Could not open the draft.");
+    }
+  };
 
   const openIdea = async (ideaId) => {
     setIdeaPage({ ideaId, busy: true });
@@ -586,6 +613,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
               {(ideaPage.doc.resubmissions > 0 || (ideaPage.doc.version || 0) > 1) ? (
                 <button type="button" className="log-btn" data-testid="idea-compare-btn" onClick={() => openCompare(ideaPage.ideaId)}>Compare</button>
               ) : null}
+              <button type="button" className="log-btn" data-testid="test-changes-btn" onClick={() => openDraft(ideaPage.ideaId)}>Test changes</button>
               <table className="log-table">
                 <tbody>
                   {Object.entries(ideaPage.doc.inputs || {}).map(([k, v]) => (
@@ -595,6 +623,67 @@ export default function SkillIdeasLog({ currentUser = null }) {
               </table>
             </div>
           ) : null}
+        </div>
+      ) : null}
+      {draft ? (
+        <div className="log-card" data-testid="draft-panel" style={{ marginBottom: 12 }}>
+          <div className="log-card-head">
+            <h2 className="log-title">Test changes</h2>
+            <button type="button" className="log-btn" onClick={() => setDraft(null)}>Close</button>
+          </div>
+          <p>Saved version {draft.saved?.version}: {draft.saved?.total} / {draft.saved?.totalMax} · {draft.saved?.verdict}. Resubmissions used: {draft.resubmissions}.</p>
+          {draft.draft?.result ? (
+            <p data-testid="draft-score">Draft: {draft.draft.result.total} / {draft.draft.result.totalMax} · {draft.draft.result.verdict}. Calculator {draft.draft.result.calculator?.fingerprint}. F2 gate {draft.draft.result.calculator?.gates?.F2?.pass ? "pass" : "fail"}. F5 gate {draft.draft.result.calculator?.gates?.F5?.pass ? "pass" : "fail"}.</p>
+          ) : <p>The draft is not scored until you test the changes. It is not a resubmission.</p>}
+          {Object.keys(draft.saved?.inputs || {}).map((field) => {
+            const fixed = (draft.fixedFields || []).includes(field);
+            const changed = String(draftEdits[field] ?? "") !== String(draft.saved.inputs[field] ?? "");
+            return (
+              <label key={field} style={{ display: "block", marginBottom: 6, background: changed ? "#fff4d6" : undefined }}>
+                <span>{field}{fixed ? " (fixed)" : changed ? " (changed)" : ""}</span>
+                <input
+                  value={draftEdits[field] ?? ""}
+                  disabled={fixed}
+                  onChange={(e) => setDraftEdits((cur) => ({ ...cur, [field]: e.target.value }))}
+                  style={{ width: "100%" }}
+                />
+                {changed && draft.draft ? (
+                  <input
+                    placeholder="Reason for this change"
+                    value={draftNotes[field] || ""}
+                    onChange={(e) => setDraftNotes((cur) => ({ ...cur, [field]: e.target.value }))}
+                    style={{ width: "100%", marginTop: 4 }}
+                  />
+                ) : null}
+              </label>
+            );
+          })}
+          <div className="log-row-actions">
+            <button type="button" className="log-btn" onClick={async () => {
+              try {
+                const j = await draftCall("save", { inputValues: draftEdits });
+                setDraft(j);
+                setDraftEdits(j.draft?.inputs || draftEdits);
+              } catch (e) { setError(e.message); }
+            }}>Score draft</button>
+            <button type="button" className="log-btn" data-testid="discard-draft" onClick={async () => {
+              try {
+                const j = await draftCall("discard");
+                setDraft(j);
+                setDraftEdits(j.saved?.inputs || {});
+                setDraftNotes({});
+              } catch (e) { setError(e.message); }
+            }}>Discard draft</button>
+            <button type="button" className="log-btn" onClick={async () => {
+              try {
+                const saved = await draftCall("submit", { changeNotes: draftNotes });
+                setDraft(null);
+                load();
+                setError("");
+                if (saved?.version) openIdea(ideaPage?.ideaId || draft.ideaId);
+              } catch (e) { setError(e.message); }
+            }}>Save as resubmission</button>
+          </div>
         </div>
       ) : null}
       {compare ? (
