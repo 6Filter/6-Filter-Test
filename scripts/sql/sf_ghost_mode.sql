@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS sf_ghost_request (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   expires_at TIMESTAMPTZ NOT NULL,
   closed_at TIMESTAMPTZ,
-  status TEXT NOT NULL DEFAULT 'OPEN'
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  idempotency_key TEXT
 );
 CREATE INDEX IF NOT EXISTS sf_ghost_request_idea_idx ON sf_ghost_request (idea_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS sf_ghost_request_open_idx ON sf_ghost_request (status, expires_at);
@@ -21,6 +22,8 @@ CREATE TABLE IF NOT EXISTS sf_ghost_recipient (
   reminded_at TIMESTAMPTZ,
   token_hash TEXT NOT NULL UNIQUE,
   voted_at TIMESTAMPTZ,
+  slack_send_key TEXT,
+  remind_held_at TIMESTAMPTZ,
   PRIMARY KEY (request_id, recipient_email)
 );
 

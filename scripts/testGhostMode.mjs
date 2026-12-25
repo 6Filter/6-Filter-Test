@@ -121,6 +121,10 @@ assert.match(migration, /sf_ghost_request/);
 assert.match(migration, /sf_ghost_recipient/);
 assert.match(migration, /sf_ghost_vote/);
 assert.match(migration, /votes cannot be updated or deleted/);
+assert.match(migration, /idempotency_key/);
+const ghostSrc = readFileSync(path.join(root, "lib/ghostMode.js"), "utf8");
+assert.equal(ghostSrc.split("sendSlackBlocksDm(").length - 1, 1, "Ghost Mode Slack send must exist only on Share");
+assert.match(ghostSrc, /GHOST_REMINDER_SLACK_PAUSED = true/);
 
 console.log("testGhostMode serializers+uris: OK");
 console.log(
@@ -233,6 +237,8 @@ const {
   ghostForToken,
   closeExpiredGhostRequests,
   remindGhostNonVoters,
+  runGhostSchedulerTick,
+  GHOST_REMINDER_SLACK_PAUSED,
 } = await import("../lib/ghostMode.js");
 const { handleGhostReview } = await import("../lib/ghostReview.js");
 
@@ -489,21 +495,46 @@ await rejects(ghostVote({ token: tokExpired, vote: "GO", comment: "Enough detail
 const closed = await closeExpiredGhostRequests(new Date());
 assert.ok(closed.closed >= 1);
 
-// 12h reminder path: open request older than 12h, non-voter gets reminded_at set
+// Automatic reminder stays paused: a 13h-old open share sends no Slack and keeps the original link.
 dmLog.length = 0;
-const share3 = await ghostShareIdea(users.admin, submitted.ideaId, ["bh3@t.test"]);
-await query(`UPDATE sf_ghost_request SET created_at = NOW() - INTERVAL '13 hours' WHERE request_id = $1`, [
-  share3.requestId,
-]);
-const reminded = await remindGhostNonVoters(new Date());
-assert.ok(reminded.reminded >= 1);
-const remRow = (
-  await query(`SELECT reminded_at FROM sf_ghost_recipient WHERE request_id = $1 AND recipient_email = $2`, [
+const shareKey = "share-once-bh3";
+const share3 = await ghostShareIdea(users.admin, submitted.ideaId, ["bh3@t.test"], { idempotencyKey: shareKey });
+const tokenBefore = (
+  await query(`SELECT token_hash FROM sf_ghost_recipient WHERE request_id = $1 AND recipient_email = $2`, [
     share3.requestId,
     "bh3@t.test",
   ])
+)[0].token_hash;
+await query(`UPDATE sf_ghost_request SET created_at = NOW() - INTERVAL '13 hours' WHERE request_id = $1`, [
+  share3.requestId,
+]);
+const dmAfterShare = dmLog.length;
+const reminded = await remindGhostNonVoters(new Date());
+assert.equal(reminded.reminded, 0);
+assert.equal(dmLog.length, dmAfterShare, "paused reminder must not post Slack");
+const remRow = (
+  await query(
+    `SELECT reminded_at, remind_held_at, token_hash FROM sf_ghost_recipient WHERE request_id = $1 AND recipient_email = $2`,
+    [share3.requestId, "bh3@t.test"]
+  )
 )[0];
-assert.ok(remRow?.reminded_at, "12h reminder stamps reminded_at");
+assert.equal(remRow?.reminded_at, null);
+assert.ok(remRow?.remind_held_at, "queued reminder is held and not sent");
+assert.equal(remRow.token_hash, tokenBefore, "holding a reminder must not rotate the review link");
+
+// A repeat Share with the same key sends nothing.
+const replay = await ghostShareIdea(users.admin, submitted.ideaId, ["bh3@t.test"], { idempotencyKey: shareKey });
+assert.equal(replay.requestId, share3.requestId);
+assert.equal(replay.replayed, true);
+assert.equal(dmLog.length, dmAfterShare, "repeat share key must not post Slack again");
+
+// Simulated 24-hour cycle: scheduler ticks every 15 minutes send zero automatic messages.
+const cycleStart = Date.now();
+for (let step = 0; step <= 24 * 4; step++) {
+  const tick = await runGhostSchedulerTick(new Date(cycleStart + step * 15 * 60 * 1000));
+  assert.equal(tick.reminded || 0, 0);
+}
+assert.equal(dmLog.length, dmAfterShare, "24h scheduler cycle must post zero automatic Ghost Mode messages");
 
 // Logs column for Admin is counts only (same ghostVotes summary)
 const { listSkillIdeasForWeb } = await import("../lib/skillScreenings.js");
