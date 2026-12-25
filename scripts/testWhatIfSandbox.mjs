@@ -32,6 +32,8 @@ const inputs = {
   "Net margin % at scale": "52",
   "GST rate %": "18",
   "MRP after tax (Rs)": "20",
+  "Your name": "Typed Name",
+  "Select your team": "Sales",
   "Trade / channel deductions % of ex-GST value": "30",
   "Net realisation per unit (Rs, company revenue - not MRP)": "11.5",
   "Channel route": "All channels",
@@ -59,8 +61,14 @@ try {
     fundamentals: { f4: [3, 3, 3, 3, 2], categoryGrowth: 3 },
   });
 
-  const changed = { ...inputs, "Declared gap (points, floor 2)": "1", "Functional core stability": "Changed by the draft" };
+  const changed = { ...inputs, "Your name": "Someone Else", "Select your team": "Finance", "Declared gap (points, floor 2)": "1", "Functional core stability": "Changed by the draft" };
   const draft = await handleIdeaDraft(owner, { ideaId: saved.ideaId, action: "save", inputValues: changed });
+  assert.equal(draft.draft.inputs["Your name"], owner.name);
+  assert.equal(draft.draft.inputs["Select your team"], owner.team);
+  assert.equal(draft.identity.name, owner.name);
+  assert.equal(draft.identity.team, owner.team);
+  assert.ok(draft.fixedFields.includes("Your name"));
+  assert.ok(draft.fixedFields.includes("Select your team"));
   const expected = calcSixFilter(calculatorInputFromForm({ ...changed, "Functional core stability": "Stable format" }));
   assert.equal(draft.draft.result.calculator.fingerprint, expected.fingerprint);
   assert.equal(draft.draft.result.calculator.caps.F1_max, expected.caps.F1_max);

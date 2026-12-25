@@ -967,6 +967,18 @@
     "src/SkillIdeasLog.jsx\tVery bad",
     "src/SkillIdeasLog.jsx\timg",
     "src/SkillIdeasLog.jsx\tmonthly",
-    "src/SkillIdeasLog.jsx\tquarterly"
+    "src/SkillIdeasLog.jsx\tquarterly",
+    "src/SkillIdeasLog.jsx\tCould not read the scoring response.",
+    "src/SkillIdeasLog.jsx\tCould not score the draft.",
+    "src/SkillIdeasLog.jsx\tDraft result",
+    "src/SkillIdeasLog.jsx\tFill in the required field: ${}.",
+    "src/SkillIdeasLog.jsx\tFill in the required fields: ${}.",
+    "src/SkillIdeasLog.jsx\tScoring...",
+    "src/SkillIdeasLog.jsx\tSelect your team",
+    "src/SkillIdeasLog.jsx\tVerified by Slack code",
+    "src/SkillIdeasLog.jsx\tYour name",
+    "src/SkillIdeasLog.jsx\t[NOT PROVIDED]",
+    "src/SkillIdeasLog.jsx\tscore",
+    "src/SkillIdeasLog.jsx\tsfIdentityToken"
   ]
 }
