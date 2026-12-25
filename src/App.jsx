@@ -18,6 +18,7 @@ import SpecPage from "./SpecPage.jsx";
 import PropositionForm from "./PropositionForm.jsx";
 import LogPage, { LOG_PAGE_CSS } from "./LogPage.jsx";
 import StatsPage, { STATS_PAGE_CSS } from "./StatsPage.jsx";
+import GraveyardPage from "./GraveyardPage.jsx";
 import DivisionSettings from "./DivisionSettings.jsx";
 import AdminUsersPage from "./AdminUsersPage.jsx";
 import LoginScreen from "./LoginScreen.jsx";
@@ -649,6 +650,7 @@ export default function App() {
   const [teamSession, setTeamSession] = useState(null); // { department, unlockedAt }
   const [teamGateReady, setTeamGateReady] = useState(false);
   const [view, setView] = useState("spec");
+  const [graveyardReturn, setGraveyardReturn] = useState("spec");
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -839,6 +841,11 @@ export default function App() {
         setView("settings");
         return;
       }
+      if (loc.kind === "graveyard") {
+        setProposition(null);
+        setView("graveyard");
+        return;
+      }
       if (loc.kind === "proposition" && loc.ideaId) {
         // Re-open from address without pushing again.
         void openProposition({ id: loc.ideaId }, "spec", { token, replaceAddress: true, fromPop: true, screen });
@@ -878,6 +885,12 @@ export default function App() {
       clearStashedReturnIdea();
       setView("settings");
       syncAddress("settings", "", { replace: true });
+      return;
+    }
+    if (loc.kind === "graveyard") {
+      clearStashedReturnIdea();
+      setView("graveyard");
+      syncAddress("graveyard", "", { replace: true });
       return;
     }
     if (loc.kind === "proposition" && loc.ideaId) {
@@ -969,7 +982,7 @@ export default function App() {
       }
       return;
     }
-    if (view === "log" || view === "stats" || view === "settings") {
+    if (view === "log" || view === "stats" || view === "settings" || view === "graveyard") {
       bumpNavToken();
       clearStashedReturnIdea();
       setOpeningId(null);
@@ -1007,6 +1020,19 @@ export default function App() {
     setView("stats");
     setLogError("");
     syncAddress("stats", "");
+  }
+
+  function openGraveyardTab(from = "spec") {
+    if (!confirmLeaveUnsaved()) return;
+    bumpNavToken();
+    clearStashedReturnIdea();
+    setOpeningId(null);
+    setProposition(null);
+    setDeepLinkMissing(false);
+    setGraveyardReturn(from === "log" ? "log" : "spec");
+    setView("graveyard");
+    setLogError("");
+    syncAddress("graveyard", "");
   }
 
   function openSettingsTab() {
@@ -1564,7 +1590,7 @@ export default function App() {
           ? returnView === "log"
             ? "Back to log"
             : "Back to spec"
-          : view === "log" || view === "stats" || view === "settings"
+          : view === "log" || view === "stats" || view === "settings" || view === "graveyard"
             ? "Back to spec"
             : result
               ? "Back to scorecard"
@@ -1573,7 +1599,7 @@ export default function App() {
   const screenClass =
     view === "result"
       ? "screen-verdict"
-      : view === "log" || view === "stats" || view === "settings"
+      : view === "log" || view === "stats" || view === "settings" || view === "graveyard"
         ? "screen-log"
         : view === "spec" || view === "form"
           ? "screen-spec"
@@ -1654,6 +1680,14 @@ export default function App() {
     );
   }
 
+  if (view === "graveyard") {
+    return (
+      <GraveyardPage
+        onBack={() => (graveyardReturn === "log" ? openLogTab() : openHomeTab())}
+      />
+    );
+  }
+
   return (
     <div className={`primus ${screenClass}`}>
       <style>{CSS}</style>
@@ -1696,6 +1730,13 @@ export default function App() {
             onClick={openStatsTab}
           >
             <BarChart3 size={14} /> Stats
+          </button>
+          <button
+            type="button"
+            className={`nav-tab${view === "graveyard" ? " active" : ""}`}
+            onClick={openGraveyardTab}
+          >
+            Graveyard
           </button>
           <button
             type="button"
@@ -1880,6 +1921,7 @@ export default function App() {
           openingDisabled={loading}
           onFetchFull={async (id) => fetchPropositionById(id)}
           currentUser={sessionUser}
+          onOpenGraveyard={() => openGraveyardTab("log")}
         />
       )}
 

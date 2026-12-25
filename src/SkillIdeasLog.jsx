@@ -61,7 +61,7 @@ const changeText = (r) => {
  * The server decides what each person can see (own ideas, team lead's team, Business Head's division,
  * Admin all). Only the platform admin gets a Delete button; a delete hides the idea and keeps an audit record.
  */
-export default function SkillIdeasLog({ currentUser = null }) {
+export default function SkillIdeasLog({ currentUser = null, onOpenGraveyard = null }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -409,6 +409,9 @@ export default function SkillIdeasLog({ currentUser = null }) {
           </p>
         </div>
         <div className="log-head-actions">
+          {onOpenGraveyard ? (
+            <button type="button" className="log-btn" onClick={onOpenGraveyard}>Graveyard</button>
+          ) : null}
           <button type="button" className="log-btn" onClick={load} disabled={anyBusy}><RefreshCw size={15} /> Refresh</button>
           <button type="button" className="log-btn" onClick={exportExcel} disabled={anyBusy || !shown.length} title="Export matching ideas to Excel">
             {spin("excel", <Download size={15} />)}
