@@ -135,6 +135,7 @@ export default function LogPage({
   unlockedDepartment: unlockedDepartmentProp = undefined,
   onSwitchDepartment = null,
   currentUser = null,
+  onOpenGraveyard = null,
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("ALL");
@@ -602,7 +603,7 @@ export default function LogPage({
         </p>
       ) : null}
 
-      <SkillIdeasLog currentUser={currentUser} />
+      <SkillIdeasLog currentUser={currentUser} onOpenGraveyard={onOpenGraveyard} />
 
       <section className="log-card">
         <div className="log-card-head">
