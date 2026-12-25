@@ -312,8 +312,23 @@ export default function SkillIdeasLog({ currentUser = null }) {
     });
   };
 
+  const newGhostShareKey = () =>
+    globalThis.crypto?.randomUUID
+      ? globalThis.crypto.randomUUID()
+      : String(Date.now()) + String(Math.random()).slice(2);
+
   const openGhost = async (r) => {
-    setGhost({ ideaId: r.ideaId, proposition: r.proposition, recipients: [], selected: [], busy: true, msg: "", err: "" });
+    const idempotencyKey = newGhostShareKey();
+    setGhost({
+      ideaId: r.ideaId,
+      proposition: r.proposition,
+      recipients: [],
+      selected: [],
+      busy: true,
+      msg: "",
+      err: "",
+      idempotencyKey,
+    });
     try {
       const res = await fetch("/api/skill-ideas", {
         method: "POST",
@@ -331,6 +346,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
         busy: false,
         msg: "",
         err: "",
+        idempotencyKey,
       });
     } catch (e) {
       setGhost(null);
@@ -340,7 +356,8 @@ export default function SkillIdeasLog({ currentUser = null }) {
 
   const sendGhost = async () => {
     if (!ghost?.ideaId || !ghost.selected?.length) return;
-    setGhost((g) => ({ ...g, busy: true, err: "", msg: "" }));
+    const idempotencyKey = ghost.idempotencyKey || newGhostShareKey();
+    setGhost((g) => ({ ...g, busy: true, err: "", msg: "", idempotencyKey }));
     try {
       const res = await fetch("/api/skill-ideas", {
         method: "POST",
@@ -350,6 +367,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
           action: "ghost_share",
           ideaId: ghost.ideaId,
           recipientEmails: ghost.selected,
+          idempotencyKey,
         }),
       });
       const j = await res.json().catch(() => ({}));
