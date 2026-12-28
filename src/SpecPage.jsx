@@ -67,7 +67,7 @@ function FilterSpecSection({ spec }) {
   );
 }
 
-export default function SpecPage({ onEnterProposition }) {
+export default function SpecPage({ onEnterProposition, onOpenLogs, onOpenStats, onOpenFeatures }) {
   const [active, setActive] = useState("f1");
   const [showTop, setShowTop] = useState(false);
 
@@ -94,6 +94,21 @@ export default function SpecPage({ onEnterProposition }) {
     <div className="spec-page">
       <style>{SPEC_CSS}</style>
       <style>{FIELD_ROLE_CSS}</style>
+      {onOpenFeatures ? (
+        <nav className="home-menu" aria-label="Home menu" data-testid="home-menu">
+          {[
+            ["submit", "1. Submit an idea", "Start with the input form and score your idea against the 6 Filters.", onEnterProposition],
+            ["logs", "2. Logs", "The ideas you submitted. Team leads see their team, Business Heads their division, with score and verdict.", onOpenLogs],
+            ["stats", "3. Stats", "Insights on the ideas, followed by the hierarchy view.", onOpenStats],
+            ["features", "4. Features", "Compare, resubmit, share, download and manage your ideas.", onOpenFeatures],
+          ].map(([key, title, text, go]) => (
+            <button key={key} type="button" className="home-card" data-testid={`home-${key}`} onClick={go}>
+              <b>{title}</b>
+              <span>{text}</span>
+            </button>
+          ))}
+        </nav>
+      ) : null}
       <div className="spec-cta-banner">
         <button type="button" className="spec-cta-btn" onClick={onEnterProposition}>
           Enter your proposition here <ArrowRight size={18} strokeWidth={2.4} />
@@ -205,6 +220,13 @@ export default function SpecPage({ onEnterProposition }) {
 const SPEC_CSS = `
 .spec-page{background:#170C25;color:#F3EAF8;margin:0 -28px -48px;min-height:calc(100vh - 88px);}
 .screen-spec .spec-page{margin:0;}
+.home-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:20px 32px;background:#170C25;}
+.home-card{display:flex;flex-direction:column;gap:6px;min-height:112px;padding:16px;text-align:left;border:1px solid #4a3563;border-radius:12px;background:#221433;color:#F3EAF8;font:inherit;cursor:pointer;}
+.home-card:hover,.home-card:focus-visible{border-color:#c9a2ff;}
+.home-card b{font-size:16px;}
+.home-card span{font-size:13px;line-height:1.4;color:#cbbad9;}
+@media (max-width:900px){.home-menu{grid-template-columns:repeat(2,minmax(0,1fr));padding:16px;}}
+@media (max-width:520px){.home-menu{grid-template-columns:1fr;}}
 .spec-cta-banner{
   background:linear-gradient(120deg,#3D0A6E 0%,#6A1260 100%);
   padding:28px 32px;

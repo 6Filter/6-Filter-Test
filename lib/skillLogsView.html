@@ -33,7 +33,7 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 .hb{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:12px}.hb .l{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb .t{flex:1;display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bd)}.hb .n{width:78px;text-align:right;color:var(--mu)}
 .note{color:var(--mu);font-size:12px;padding:10px 0}
 .menu3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
-.mc{text-align:left;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;padding:14px;font:inherit;cursor:pointer}.mc:hover{border-color:var(--ac)}.mc b{display:block;font-size:15px;margin-bottom:4px}.mc span{color:var(--mu);font-size:12px}
+.mc{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;padding:14px;font:inherit;cursor:pointer}.mc:hover{border-color:var(--ac)}.mc b{display:block;font-size:15px;margin-bottom:4px}.mc span{color:var(--mu);font-size:12px}
 .ins{margin:0;padding-left:18px}.ins li{margin:4px 0}
 .tree,.tree ul{list-style:none;margin:0;padding-left:16px}.tree{padding-left:0}.tree summary{cursor:pointer;padding:4px 0}.tree .nm{font-weight:600}.tree .you{color:var(--ac);font-weight:700}
 .tree .mb{display:inline-flex;width:70px;height:8px;border-radius:4px;overflow:hidden;background:var(--bd);vertical-align:middle;margin:0 6px}.tree .mb i{display:block;height:100%}
@@ -107,10 +107,17 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 .flink{color:var(--ac);font-size:12px;text-decoration:underline;cursor:pointer}
 .flink:hover{filter:brightness(1.1)}
 td.files{white-space:nowrap}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px}
+.fgrp{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.fgrp h4{margin:0 0 2px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.fbtn{text-align:left;border:1px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:8px;padding:7px 10px;font:inherit;cursor:pointer}.fbtn:hover:not(:disabled){border-color:var(--ac)}
+.fbtn.danger{color:var(--ng)}.fbtn:disabled{opacity:.55;cursor:not-allowed}.fbtn small{display:block;font-size:10px;color:var(--mu)}
+.fsel{max-height:160px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:4px 8px}.fsel label{display:flex;gap:6px;align-items:center;padding:2px 0}
+#app .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 /*FORM_CSS*/
 </style></head><body>
 <div class="top"><div><h1>6 Filters Test: <span id="ttl">Logs</span></h1><div class="sub" id="who">Loading...</div></div>
-<div class="tabs" id="tabs"><button id="tm">Menu</button> <button id="tl" class="on">Logs</button> <button id="ts">Stats</button></div></div>
+<div class="tabs" id="tabs"><button id="tm">Menu</button> <button id="tl" class="on">Logs</button> <button id="ts">Stats</button> <button id="tf">Features</button></div></div>
 <div id="tip"></div>
 <div id="bn"></div>
 <div id="app"><div class="note">Loading your ideas...</div></div>
@@ -234,69 +241,113 @@ function screeningSummary(rows){
   +'<div class="card"><b>'+fmt(avg)+'/100</b><span>Average score</span></div></div>'
   +'<div class="mu">Most critical gap: <b>'+esc(FN_LOG[lo])+'</b> ('+fmt(avgs[lo])+'/20)</div></div>';
 }
+function shownIdeas(){return base().filter(r=>pill==="ALL"||(pill==="BH"?r.bh==="awaiting_business_head":pill==="RS"?r.rs>0:r.v===pill))}
+const filtersOn=()=>!!(F.q||F.team||F.year||F.month||F.by||F.cat||F.band||F.scope!=="all"||pill!=="ALL");
+const truncNote=()=>D.truncated?'<div class="note">Showing the latest '+D.shown+' of '+D.matching+' ideas. Ask Claude to narrow it by team, month or verdict.</div>':'';
 function logs(){
- const b=base();const c={ALL:b.length,GO:0,WATCH:0,"NO-GO":0,BH:0,RS:0};
- b.forEach(r=>{c[r.v]=(c[r.v]||0)+1;if(r.bh==="awaiting_business_head")c.BH++;if(r.rs>0)c.RS++});
- const shown=b.filter(r=>pill==="ALL"||(pill==="BH"?r.bh==="awaiting_business_head":pill==="RS"?r.rs>0:r.v===pill));
- const P=[["ALL","Ideas submitted"],["GO","GO"],["NO-GO","NO-GO"],["WATCH","WATCH"],["BH","Waiting for business head"],["RS","Resubmitted"]];
- let h=(F.band?'<div class="bar"><span class="chip">Band: '+BN[BK.indexOf(F.band)]+'</span><button class="xchip" id="xband">Clear band</button></div>':"")+'<div class="bar"><input class="q" id="q" placeholder="Search name, team or idea" value="'+esc(F.q)+'">'
-  +'<select id="scope"><option value="all">All I can see</option><option value="mine"'+(F.scope==="mine"?" selected":"")+'>Mine</option></select>'
-  +'<select id="team">'+opts(uniq(r=>r.team),F.team,"All teams")+'</select>'
-  +'<select id="year">'+opts(uniq(r=>mon(r.at).slice(0,4)).reverse(),F.year,"All years")+'</select>'
-  +'<select id="month">'+opts(uniq(r=>mon(r.at)).filter(m=>!F.year||m.slice(0,4)===F.year).reverse(),F.month,"All months")+'</select>'
-  +'<select id="by">'+opts(uniq(r=>r.by),F.by,"All submitters")+'</select>'
-  +'<select id="cat">'+opts(uniq(r=>r.cat),F.cat,"All categories")+'</select></div>'
-  +'<div class="bar">'+P.map(([k,l])=>'<button class="pill'+(pill===k?" on":"")+'" data-p="'+k+'">'+l+" "+(c[k]||0)+"</button>").join("")
-  +'<button class="btn" data-a="link" data-u="'+esc((D.origin||"")+"/templates/6-filter-test-bulk-template.xlsx")+'">Download bulk template</button></div>';
- if(canDel()){
-  const shownIds=shown.map(r=>r.id);const allOn=shownIds.length&&shownIds.every(id=>SEL.has(id));
-  h+='<div class="bar" style="align-items:center">'
-   +'<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="selall"'+(allOn?" checked":"")+'> Select all shown</label>'
-   +'<span class="mu">'+SEL.size+' selected</span>'
-   +'<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="showdel"'+(SHOWDEL?" checked":"")+'> Show deleted</label>'
-   +'<button class="btn danger" id="bdel"'+(DEL&&DEL.busy||!SEL.size?" disabled":"")+'>Delete selected</button>'
-   +'</div>';
- }
- if(DEL)h+=delPanel();
- if(D.truncated)h+='<div class="note">Showing the latest '+D.shown+' of '+D.matching+' ideas. Ask Claude to narrow it by team, month or verdict.</div>';
- if(!shown.length)return h+screeningSummary([])+'<div class="note">No ideas match.</div>';
- const cols=canDel()?9:8;
- h+='<table><thead><tr>'+(canDel()?'<th></th>':'')+'<th>Date</th><th>Proposition</th><th class="hide-s">Division</th><th>Score</th><th>Verdict</th><th>Ghost votes</th><th>Files</th><th></th></tr></thead><tbody>';
+ const shown=shownIdeas();
+ let h=truncNote();
+ if(filtersOn())h+='<div class="bar" style="align-items:center"><span class="chip">Filtered'+(F.band?": "+BN[BK.indexOf(F.band)]:"")+' · '+shown.length+' of '+D.ideas.length+'</span><button class="xchip" id="xfilt">Clear filters</button></div>';
+ if(SEL.size)h+='<div class="bar" style="align-items:center"><span class="mu">'+SEL.size+' selected</span><button class="btn" data-a="bulk" data-k="input_pdf">Input PDF</button><button class="btn" data-a="bulk" data-k="output_pdf">Output PDF</button><button class="xchip" id="selclr">Clear</button></div>';
+ if(!shown.length)return h+'<div class="note">No ideas match.</div>';
+ const cols=8;
+ h+='<table><thead><tr><th></th><th>Date</th><th>Proposition</th><th class="hide-s">Division</th><th>Score</th><th>Verdict</th><th>Ghost votes</th><th>Actions</th></tr></thead><tbody>';
  shown.forEach(r=>{
-  const canShare=(D.me&&(D.me.canGhost||D.me.verified))||r.canGhost;
   h+='<tr class="row" data-id="'+esc(r.id)+'">'
-   +(canDel()?'<td><input type="checkbox" class="sel" data-id="'+esc(r.id)+'"'+(SEL.has(r.id)?" checked":"")+'></td>':'')
+   +'<td><input type="checkbox" class="sel" aria-label="Select '+esc(r.p||"idea")+'" data-id="'+esc(r.id)+'"'+(SEL.has(r.id)?" checked":"")+'></td>'
    +'<td class="mu">'+dateLab(r.at)+'</td>'
    +'<td><b>'+esc(r.p||"Untitled idea")+'</b>'+(r.deleted?' <span class="tag NO-GO">Deleted</span>':'')+'<div class="mu">'+esc(r.team)+(r.by?" · "+esc(r.by):"")+'</div></td>'
    +'<td class="hide-s">'+esc(r.div||r.cat||"")+'</td>'
    +'<td>'+esc(fmtScore(r.t,r.m))+'</td>'
    +'<td>'+verdLab(r.v)+'</td>'
    +'<td class="mu">'+ghostLabel(r.ghost)+'</td>'
-   +'<td class="files">'+fileCell(r)+'</td>'
-   +'<td class="acts">'
-   +(r.rs>0?'<button class="btn" data-a="cmp" data-id="'+esc(r.id)+'">Compare</button>':"")
-   +(canShare&&!r.deleted?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")
-   +(canDel()&&!r.deleted?'<button class="btn danger" data-a="del" data-id="'+esc(r.id)+'">Delete</button>':"")
-   +(canDel()&&r.deleted?'<button class="btn" data-a="restore" data-id="'+esc(r.id)+'">Restore</button>':"")
-   +'</td></tr>';
+   +'<td class="files"><button class="btn" data-a="view" data-id="'+esc(r.id)+'">Open</button> '+fileCell(r)+'</td></tr>';
   if(open===r.id){
    h+='<tr class="det"><td colspan="'+cols+'"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
     +(r.fs&&r.fs.length?'<div class="mu">'+r.fs.map((s,i)=>"F"+(i+1)+" "+s+"/20").join("  |  ")+'</div>':'')
     +(r.esc?'<div class="sec" style="margin-top:8px"><b>'+esc(bhText(r))+'</b><div class="mu">Filter: '+esc(r.esc.f||"ALL")+' - '+esc(r.esc.rs||"")+'</div>'+(r.esc.c?'<div style="margin-top:4px">Business Head comment: '+esc(r.esc.c)+'</div>':"")+'</div>':"")
     +(r.trail&&r.trail.length>1?'<div style="margin-top:4px"><b>'+esc(chText(r))+'</b><div class="mu">'+esc(r.trail.join("  ->  "))+'</div></div>':'')
-    +'<div class="acts"><button class="btn p" data-a="view" data-id="'+esc(r.id)+'">View report</button>'
-    +(r.rs>0?'<button class="btn" data-a="cmp" data-id="'+esc(r.id)+'">Compare</button>':"")
-    +(!r.deleted?'<button class="btn" data-a="draft" data-id="'+esc(r.id)+'">Test changes</button>':"")
-    +(r.mine&&r.sv&&r.sv!=="GO"&&!(r.esc&&r.esc.s!=="pending")&&!r.deleted?'<button class="btn" data-a="esc" data-id="'+esc(r.id)+'">'+(r.esc?"Send to Business Head again":"Escalate to Business Head")+'</button>':"")
-    +(canShare&&!r.deleted?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")
-    +(r.mine&&!r.deleted?'<button class="btn" data-a="resub" data-id="'+esc(r.id)+'">Resubmit</button>':'')
-    +(canDel()&&!r.deleted?'<button class="btn danger" data-a="del" data-id="'+esc(r.id)+'">Delete idea</button>':"")
-    +(canDel()&&r.deleted?'<button class="btn" data-a="restore" data-id="'+esc(r.id)+'">Restore</button>':"")
-    +'</div>'
-    +escPanel(r)+ghostPanel(r)+reportPanel(r)+comparePanel(r)+draftPanel(r)+'<div class="mu" style="margin-top:4px">PDFs use a short-lived signed link from the Files column.</div></td></tr>';
+    +reportPanel(r)+'<div class="mu" style="margin-top:4px">PDFs use a short-lived signed link.</div></td></tr>';
   }
  });
- return h+"</tbody></table>"+screeningSummary(shown);
+ return h+"</tbody></table>";
+}
+let FEAT="";
+function featIdea(shown){
+ const r=shown.find(x=>x.id===FEAT)||shown.find(x=>x.id===open)||shown.find(x=>SEL.has(x.id))||shown[0]||null;
+ FEAT=r?r.id:"";return r}
+function fb(label,attrs,why,cls){return '<button class="fbtn'+(cls?" "+cls:"")+'" '+attrs+(why?' disabled title="'+esc(why)+'"':"")+'>'+esc(label)+(why?'<small>'+esc(why)+'</small>':"")+'</button>'}
+function fg(title,body){return '<div class="fgrp"><h4>'+title+'</h4>'+body+'</div>'}
+function features(){
+ const b=base();const c={ALL:b.length,GO:0,WATCH:0,"NO-GO":0,BH:0,RS:0};
+ b.forEach(r=>{c[r.v]=(c[r.v]||0)+1;if(r.bh==="awaiting_business_head")c.BH++;if(r.rs>0)c.RS++});
+ const shown=shownIdeas();
+ const P=[["ALL","Ideas submitted"],["GO","GO"],["NO-GO","NO-GO"],["WATCH","WATCH"],["BH","Waiting for business head"],["RS","Resubmitted"]];
+ const r=featIdea(shown);
+ const id=r?' data-id="'+esc(r.id)+'"':"";
+ const none=r?(r.deleted?"This idea is deleted":""):"No idea chosen";
+ const canShare=r&&((D.me&&(D.me.canGhost||D.me.verified))||r.canGhost);
+ const allOn=shown.length&&shown.every(x=>SEL.has(x.id));
+ const dlIds=SEL.size?[...SEL]:(r&&!r.deleted?[r.id]:[]);
+ const noDl=dlIds.length?"":"Choose or select an idea";
+ let h=truncNote()+'<div class="sec"><label class="mu" for="feat">Idea</label><div class="bar" style="margin:4px 0 0;align-items:center"><select id="feat" class="q">'
+  +(shown.length?shown.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===FEAT?" selected":"")+'>'+esc(x.p||"Untitled idea")+(x.by?" · "+esc(x.by):"")+(x.deleted?" (deleted)":"")+'</option>').join(""):'<option value="">No ideas match</option>')+'</select>'
+  +(r?'<span class="mu">'+esc(fmtScore(r.t,r.m))+'</span> '+verdLab(r.v):"")+'</div>'
+  +(r&&r.esc?'<div class="mu" style="margin-top:4px">'+esc(bhText(r))+'</div>':"")
+  +'<div class="mu" style="margin-top:4px">'+SEL.size+' selected. Downloads use the selected ideas, or this idea when none is selected.</div></div>';
+ h+='<div class="fgrid">';
+ h+=fg("Ideas",
+  fb("Compare versions",'data-a="cmp"'+id,!r?"No idea chosen":r.rs>0?"":"No resubmissions yet")
+  +fb("Resubmit",'data-a="resub"'+id,none||(r.mine?"":"Own ideas only"))
+  +fb("Share anonymously",'data-a="ghost"'+id,none||(canShare?"":"Not available for this idea"))
+  +fb("Test changes",'data-a="draft"'+id,none)
+  +fb(r&&r.esc?"Send to Business Head again":"Escalate to Business Head",'data-a="esc"'+id,none||(r.mine&&r.sv&&r.sv!=="GO"&&!(r.esc&&r.esc.s!=="pending")?"":"Own WATCH or NO-GO ideas only")));
+ h+=fg("Downloads",
+  fb("Inputs Excel",'data-a="bulk" data-k="inputs_excel"',noDl)
+  +fb("Inputs PDF",'data-a="bulk" data-k="input_pdf"',noDl)
+  +fb("Bulk Output PDFs",'data-a="bulk" data-k="output_pdf"',noDl)
+  +fb("Download bulk template",'data-a="link" data-u="'+esc((D.origin||"")+"/templates/6-filter-test-bulk-template.xlsx")+'"'));
+ h+=fg("Selection",
+  fb(allOn?"Clear selection":"Select all",'id="selall"',shown.length?"":"No ideas match")
+  +(canDel()?fb(SHOWDEL?"Hide deleted":"Show deleted",'id="showdel" aria-pressed="'+SHOWDEL+'"'):"")
+  +(canDel()?fb("Delete selected",'id="bdel"',DEL&&DEL.busy?"Deleting":SEL.size?"":"Select ideas first","danger"):""));
+ if(canDel())h+=fg("Admin",
+  fb("Delete idea",'data-a="del"'+id,none,"danger")
+  +fb("Restore idea",'data-a="restore"'+id,r&&r.deleted?"":"Choose a deleted idea"));
+ h+='</div>';
+ if(DEL)h+=delPanel();
+ if(r)h+=escPanel(r)+ghostPanel(r)+comparePanel(r)+draftPanel(r);
+ h+='<div class="sec" style="margin-top:10px"><h3>Filters</h3>'
+  +(F.band?'<div class="bar"><span class="chip">Band: '+BN[BK.indexOf(F.band)]+'</span><button class="xchip" id="xband">Clear band</button></div>':"")+'<div class="bar"><input class="q" id="q" placeholder="Search name, team or idea" value="'+esc(F.q)+'">'
+  +'<select id="scope"><option value="all">All I can see</option><option value="mine"'+(F.scope==="mine"?" selected":"")+'>Mine</option></select>'
+  +'<select id="team">'+opts(uniq(r=>r.team),F.team,"All teams")+'</select>'
+  +'<select id="year">'+opts(uniq(r=>mon(r.at).slice(0,4)).reverse(),F.year,"All years")+'</select>'
+  +'<select id="month">'+opts(uniq(r=>mon(r.at)).filter(m=>!F.year||m.slice(0,4)===F.year).reverse(),F.month,"All months")+'</select>'
+  +'<select id="by">'+opts(uniq(r=>r.by),F.by,"All submitters")+'</select>'
+  +'<select id="cat">'+opts(uniq(r=>r.cat),F.cat,"All categories")+'</select></div>'
+  +'<div class="bar">'+P.map(([k,l])=>'<button class="pill'+(pill===k?" on":"")+'" data-p="'+k+'">'+l+" "+(c[k]||0)+"</button>").join("")+'</div>'
+  +'<div class="fsel">'+shown.map(x=>'<label><input type="checkbox" class="sel" data-id="'+esc(x.id)+'"'+(SEL.has(x.id)?" checked":"")+'> '+esc(x.p||"Untitled idea")+(x.deleted?' <span class="tag NO-GO">Deleted</span>':"")+'</label>').join("")+'</div></div>';
+ return h+screeningSummary(shown);
+}
+async function bulkDownload(kind){
+ const r=(D.ideas||[]).find(x=>x.id===FEAT);
+ const ids=SEL.size?[...SEL]:(tab==="features"&&r?[r.id]:[]);
+ const rows=ids.map(i=>D.ideas.find(x=>x.id===i)).filter(Boolean);
+ if(!rows.length)return;
+ let url="";
+ if(rows.length===1){
+  const f=rows[0].files||{};
+  url=kind==="output_pdf"?f.output:f.input;
+  if(!url)return banner(kind==="output_pdf"?"Output PDF is not available.":"Input not stored for this idea.");
+  if(kind==="inputs_excel")url+="&format=xlsx";
+ }else{
+  if(rows.length>200)return banner("Choose up to 200 ideas for one download.");
+  try{const res=await callTool("get_idea_files",{identityToken:TOKEN,ideaId:rows[0].id,ideaIds:rows.map(x=>x.id),kind});
+   if(res.isError)return banner(toolErr(res));
+   url=(toolJson(res)||{}).zip||""}catch(e){return banner(String(e&&e.message||e))}
+  if(!url)return banner("Could not prepare the download.");
+ }
+ try{await req("ui/open-link",{url},4000)}catch(x){window.open(url,"_blank")}
 }
 function delPanel(){
  if(!DEL)return"";
@@ -457,7 +508,8 @@ function menuHtml(){
  return '<div class="sec"><b>Verified</b> <span class="mu">'+esc([m.name,m.team,m.email,m.role].filter(Boolean).join(" - "))+'</span></div>'
   +'<div class="menu3"><button class="mc" data-go="submit"><b>1. Submit an idea</b><span>Start with the input form. Claude researches it and scores it against the 6 Filters.</span></button>'
   +'<button class="mc" data-go="logs"><b>2. Logs</b><span>The ideas you submitted. Team leads see their team, Business Heads their division, with score and verdict.</span></button>'
-  +'<button class="mc" data-go="stats"><b>3. Stats</b><span>Insights on the ideas, followed by the hierarchy view.</span></button></div>';
+  +'<button class="mc" data-go="stats"><b>3. Stats</b><span>Insights on the ideas, followed by the hierarchy view.</span></button>'
+  +'<button class="mc" data-go="features"><b>4. Features</b><span>Compare, resubmit, share, download and manage your ideas.</span></button></div>';
 }
 let FORMV=false;
 function showForm(rs){
@@ -474,10 +526,10 @@ function render(){
  if(D.view==="verify"){$("ttl").textContent="Verify your email";$("who").textContent="";$("app").innerHTML=verifyHtml();return size()}
  if(D.view==="menu"){$("ttl").textContent="Menu";$("who").textContent="";$("app").innerHTML=menuHtml();return size()}
  $("who").textContent=D.me.name?(D.me.name+(D.me.team?" - "+D.me.team:"")+(D.me.canSeeAll?" - sees all ideas":"")+(D.me.verified?"":" - not verified by Slack code")):"";
- $("ttl").textContent=tab==="logs"?"Logs":"Stats";
- $("tl").className=tab==="logs"?"on":"";$("ts").className=tab==="stats"?"on":"";
+ $("ttl").textContent=tab==="logs"?"Logs":tab==="features"?"Features":"Stats";
+ $("tl").className=tab==="logs"?"on":"";$("ts").className=tab==="stats"?"on":"";$("tf").className=tab==="features"?"on":"";
  const keep=document.activeElement&&document.activeElement.id==="q";
- $("app").innerHTML=tab==="logs"?logs():stats();
+ $("app").innerHTML=tab==="logs"?logs():tab==="features"?features():stats();
  if(keep&&$("q")){const q=$("q");q.focus();q.setSelectionRange(q.value.length,q.value.length)}
  size();
 }
@@ -493,8 +545,7 @@ document.addEventListener("change",e=>{
  if(id==="esf"&&ESC){ESC.filter=e.target.value;return}
  if(e.target.dataset&&e.target.dataset.gh&&GHOST){const em=e.target.dataset.gh;const set=new Set(GHOST.selected||[]);if(e.target.checked){if(set.size<10)set.add(em)}else set.delete(em);GHOST.selected=[...set];return render()}
  if(e.target.classList&&e.target.classList.contains("sel")){const rid=e.target.dataset.id;if(e.target.checked)SEL.add(rid);else SEL.delete(rid);return render()}
- if(id==="selall"){const rows=base().filter(r=>pill==="ALL"||(pill==="BH"?r.bh==="awaiting_business_head":pill==="RS"?r.rs>0:r.v===pill));if(e.target.checked)rows.forEach(r=>SEL.add(r.id));else rows.forEach(r=>SEL.delete(r.id));return render()}
- if(id==="showdel"){SHOWDEL=!!e.target.checked;SEL.clear();DEL=null;return goView(tab==="stats"?"stats":"logs")}
+ if(id==="feat"){FEAT=e.target.value;return render()}
  if(id==="tyear"){TR.year=e.target.value;return render()}if(id==="tperiod"){TR.period=e.target.value;return render()}if(id==="tteam"){TR.team=e.target.value;return render()}if(id==="tdiv"){TR.division=e.target.value;return render()}
  if(id==="steam"){S.team=e.target.value;return render()}if(id==="syear"){S.year=e.target.value;S.month="";S.per="all";return render()}if(id==="smonth"){S.month=e.target.value;S.per="all";return render()}if(id==="year"){F.year=e.target.value;if(F.month&&F.year&&F.month.slice(0,4)!==F.year)F.month="";return render()}if(["scope","team","month","by","cat"].includes(id)){F[id]=e.target.value;render()}
 });
@@ -502,8 +553,10 @@ function adopt(r){const d=r&&r.structuredContent;if(d){take({structuredContent:d
 async function goMenu(){banner("");
  if(TOKEN){try{const r=await callTool("open_home",{identityToken:TOKEN});if(adopt(r))return}catch(e){}}
  await say("Show the menu."+idNote(),"Asked Claude to show the menu")}
+let NEXT="";
 async function goView(v){banner("");
- if(TOKEN){try{const r=await callTool("open_logs_view",{identityToken:TOKEN,view:v,limit:500,showDeleted:SHOWDEL&&canDel()});if(r.isError){banner(toolErr(r));return}if(adopt(r))return}catch(e){}}
+ NEXT=tab==="features"&&v==="logs"?"features":"";
+ if(TOKEN){try{const r=await callTool("open_logs_view",{identityToken:TOKEN,view:v,limit:500,showDeleted:SHOWDEL&&canDel()});if(r.isError){NEXT="";banner(toolErr(r));return}if(adopt(r))return}catch(e){}}
  await say((v==="stats"?"Show my stats.":"Show my logs.")+(SHOWDEL&&canDel()?" Include deleted ideas.":"")+idNote(),"Asked Claude to show your "+v)}
 function beginDelete(ids){
  const uniq=[...new Set(ids||[])].filter(Boolean);
@@ -562,18 +615,24 @@ document.addEventListener("click",async e=>{
  if(t.dataset.sv!==undefined){S.v=t.dataset.sv;return render()}
  if(t.dataset.band){F.band=t.dataset.band;tab="logs";pill="ALL";return render()}
  if(t.id==="xband"){F.band="";return render()}
+ if(t.id==="xfilt"){Object.assign(F,{q:"",team:"",year:"",month:"",by:"",cat:"",scope:"all",band:""});pill="ALL";return render()}
+ if(t.id==="selclr"){SEL.clear();return render()}
+ if(t.id==="selall"){const rows=shownIdeas();const allOn=rows.length&&rows.every(r=>SEL.has(r.id));rows.forEach(r=>allOn?SEL.delete(r.id):SEL.add(r.id));return render()}
+ if(t.id==="showdel"){if(!canDel())return;SHOWDEL=!SHOWDEL;SEL.clear();DEL=null;return goView("logs")}
+ if(t.dataset.a==="bulk"){return bulkDownload(t.dataset.k)}
  if(t.id==="tmgo"){const v=($("tm2")||{}).value||"";if(!v){$("tmmsg").textContent="Choose a team first.";return}$("tmmsg").textContent="Saving...";
   if(TOKEN){try{const r=await callTool("set_my_team",{identityToken:TOKEN,team:v});if(r.isError){$("tmmsg").textContent=toolErr(r);return}
     try{await req("ui/update-model-context",{content:[{type:"text",text:"6 Filters Test: the verified person's team is now "+v+"."}]},6000)}catch(_){}return goMenu()}catch(e){}}
   await say("Set my team: "+v+". Please save it and show the menu."+idNote(),"Asked Claude to save your team");return}
  if(t.dataset.go==="submit"){await say("Submit an idea"+idNote(),"Asked Claude to open the input form");return}
  if(t.id==="fback"){FORMV=false;return render()}
- if(t.dataset.go==="logs"){return goView("logs")}
+ if(t.dataset.go==="logs"){tab="logs";return goView("logs")}
+ if(t.dataset.go==="features"){tab="features";return goView("logs")}
  if(t.dataset.go==="stats"){return goView("stats")}
- if(t.id==="tl"){tab="logs";return render()}if(t.id==="ts"){tab="stats";return render()}
+ if(t.id==="tl"){tab="logs";return render()}if(t.id==="ts"){tab="stats";return render()}if(t.id==="tf"){tab="features";return render()}
  if(t.dataset.p){pill=t.dataset.p;return render()}
  if(t.dataset.a==="view"){
-  VIEW={id:t.dataset.id,busy:true};render();
+  open=t.dataset.id;VIEW={id:t.dataset.id,busy:true};render();
   try{const r=await callTool("get_idea",{identityToken:TOKEN,ideaId:t.dataset.id});if(r.isError){VIEW={id:t.dataset.id,err:toolErr(r)};return render()}
    const j=toolJson(r)||{};VIEW={id:t.dataset.id,v:j.version,md:j.reportMarkdown};return render()}
   catch(e){VIEW=null;render();await say('Open my idea "'+((D.ideas.find(r=>r.id===t.dataset.id)||{}).p||"")+'" (idea id '+t.dataset.id+') and show its full report.'+idNote(),"Asked Claude to open the report");return}}
@@ -685,7 +744,7 @@ function take(p){
  if(d&&d.token)TOKEN=String(d.token);
  if(!d&&p&&p.content){for(const c of p.content){if(c.type==="text"){try{const j=JSON.parse(c.text);if(j&&(j.ideas||j.view))d=j}catch(e){}}}}
  if(d&&(d.view==="verify"||d.view==="menu")){D=d;FORMV=false;render();return}
- if(d&&d.ideas){D=d;FORMV=false;tab=d.view==="stats"?"stats":"logs";SHOWDEL=!!d.showDeleted;if(d.filters&&d.filters.team)F.team=d.filters.team;render()}
+ if(d&&d.ideas){D=d;FORMV=false;tab=d.view==="stats"?"stats":(NEXT||"logs");NEXT="";SHOWDEL=!!d.showDeleted;if(d.filters&&d.filters.team)F.team=d.filters.team;render()}
 }
 window.addEventListener("message",e=>{const m=e.data;if(!m||m.jsonrpc!=="2.0")return;
  if(m.method){

@@ -6,6 +6,8 @@ import {
   hasStoredInputs,
   viewerKey,
   handleIdeaFileRequest,
+  mintBulkFileLink,
+  verifyBulkFileToken,
 } from "../lib/ideaFileAccess.js";
 import { buildSkillDownload, propositionSlug, fileDate } from "../lib/skillIdeaDownloads.js";
 import { buildLogsPayload } from "../lib/skillLogsView.js";
@@ -152,5 +154,12 @@ const twenty = buildLogsPayload({ rows: many, me, origin: "o", args: { view: "lo
 assert.equal(twenty.ideas.length, 20);
 assert.equal(twenty.stats.total, 20);
 assert.equal(twenty.stats.go + twenty.stats.watch + twenty.stats.nogo, 20);
+
+const bulkLink = new URL(mintBulkFileLink({ id: "u1" }, ["sf_a", "sf_b", "other"], "output_pdf", { origin: "https://x.test" }));
+const bulkTok = bulkLink.searchParams.get("t");
+assert.deepEqual(verifyBulkFileToken(bulkTok), { viewer: "u1", ideaIds: ["sf_a", "sf_b"], kind: "output_pdf" });
+assert.equal(verifyIdeaFileToken(bulkTok), null, "bulk token is not a single-file token");
+assert.equal(verifyBulkFileToken(signIdeaFileToken({ viewer: { id: "u1" }, ideaId: "sf_a", kind: "output" })), null);
+assert.throws(() => mintBulkFileLink({ id: "u1" }, ["sf_a"], "nope"));
 
 console.log("idea file access ok");

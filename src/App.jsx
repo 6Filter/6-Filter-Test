@@ -649,6 +649,7 @@ export default function App() {
   const [teamSession, setTeamSession] = useState(null); // { department, unlockedAt }
   const [teamGateReady, setTeamGateReady] = useState(false);
   const [view, setView] = useState("spec");
+  const [featuresOpen, setFeaturesOpen] = useState(false);
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -826,6 +827,7 @@ export default function App() {
       if (loc.kind === "log") {
         setProposition(null);
         setReturnView("log");
+        setFeaturesOpen(false);
         setView("log");
         return;
       }
@@ -985,7 +987,16 @@ export default function App() {
   }
 
   function openLogTab() {
+    openLogView(false);
+  }
+
+  function openFeaturesTab() {
+    openLogView(true);
+  }
+
+  function openLogView(features) {
     if (!confirmLeaveUnsaved()) return;
+    setFeaturesOpen(features);
     bumpNavToken();
     clearStashedReturnIdea();
     setOpeningId(null);
@@ -1685,7 +1696,7 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={`nav-tab${view === "log" ? " active" : ""}`}
+            className={`nav-tab${view === "log" && !featuresOpen ? " active" : ""}`}
             onClick={openLogTab}
           >
             <History size={14} /> Log
@@ -1696,6 +1707,14 @@ export default function App() {
             onClick={openStatsTab}
           >
             <BarChart3 size={14} /> Stats
+          </button>
+          <button
+            type="button"
+            className={`nav-tab${view === "log" && featuresOpen ? " active" : ""}`}
+            data-testid="nav-features"
+            onClick={openFeaturesTab}
+          >
+            <ClipboardList size={14} /> Features
           </button>
           <button
             type="button"
@@ -1823,7 +1842,12 @@ export default function App() {
       )}
 
       {view === "spec" && (
-        <SpecPage onEnterProposition={() => openNewProposition("spec")} />
+        <SpecPage
+          onEnterProposition={() => openNewProposition("spec")}
+          onOpenLogs={openLogTab}
+          onOpenStats={openStatsTab}
+          onOpenFeatures={openFeaturesTab}
+        />
       )}
 
       {view === "form" && proposition && (
@@ -1858,6 +1882,7 @@ export default function App() {
 
       {view === "log" && (
         <LogPage
+          features={featuresOpen}
           rows={logHistory}
           loading={logLoading}
           error={logError}

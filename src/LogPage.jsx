@@ -135,6 +135,7 @@ export default function LogPage({
   unlockedDepartment: unlockedDepartmentProp = undefined,
   onSwitchDepartment = null,
   currentUser = null,
+  features = false,
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("ALL");
@@ -602,9 +603,9 @@ export default function LogPage({
         </p>
       ) : null}
 
-      <SkillIdeasLog currentUser={currentUser} />
+      <SkillIdeasLog currentUser={currentUser} features={features} />
 
-      <section className="log-card">
+      <section className="log-card" hidden={features} style={features ? { display: "none" } : undefined}>
         <div className="log-card-head">
           <div>
             <p className="mono log-stat-kicker" data-testid="screening-verdict-label">{SCREENING_VERDICT_LABEL}</p>
@@ -1476,4 +1477,20 @@ export const LOG_PAGE_CSS = LOG_CHART_CSS + `
   .log-card{padding:14px 10px 6px;}
   .draft-panel{padding-bottom:14px;}
 }
+.skill-row-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px;width:100%;}
+.feat-view{margin-bottom:12px;}
+.feat-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;}
+.feat-picker{display:flex;flex-direction:column;gap:4px;flex:1 1 280px;min-width:0;}
+.feat-picker select{width:100%;padding:8px 10px;border:1px solid var(--card-border);border-radius:8px;background:#fff;color:inherit;font:inherit;}
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;}
+.feat-group{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--card-border);border-radius:12px;background:var(--card-bg);}
+.feat-heading{margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-muted);}
+.feat-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:8px 12px;border:1px solid var(--card-border);border-radius:8px;background:#fff;color:inherit;font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;}
+.feat-btn:hover:not(:disabled){border-color:currentColor;}
+.feat-btn:disabled{opacity:.55;cursor:not-allowed;}
+.feat-btn small{font-size:11px;font-weight:400;color:var(--ink-muted);}
+.feat-btn-danger{color:#b3261e;}
+.feat-section{margin:12px 0;padding:12px;border:1px solid var(--card-border);border-radius:12px;}
+.feat-select-list{max-height:180px;overflow:auto;margin-top:8px;padding:6px 10px;border:1px solid var(--card-border);border-radius:8px;}
+.feat-select-list label{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;cursor:pointer;}
 `;

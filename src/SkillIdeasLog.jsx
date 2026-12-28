@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, FileDown, Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
+import { FileDown, Loader2, Search, Trash2 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { CATEGORY_GROUPS, rowCategoryGroup } from "../lib/categoryGroup.js";
 import { downloadSelectedLogs } from "./logsBulkDownload.js";
@@ -61,8 +61,30 @@ const changeText = (r) => {
  * The server decides what each person can see (own ideas, team lead's team, Business Head's division,
  * Admin all). Only the platform admin gets a Delete button; a delete hides the idea and keeps an audit record.
  */
-export default function SkillIdeasLog({ currentUser = null }) {
+function FeatureGroup({ title, children }) {
+  return (
+    <div className="feat-group" role="group" aria-label={title}>
+      <h3 className="mono feat-heading">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+function FeatureButton({ label, why = "", danger = false, ...rest }) {
+  return (
+    <button type="button" className={`feat-btn${danger ? " feat-btn-danger" : ""}`} disabled={Boolean(why)} title={why || undefined} {...rest}>
+      <span>{label}</span>
+      {why ? <small>{why}</small> : null}
+    </button>
+  );
+}
+
+export default function SkillIdeasLog({ currentUser = null, features = false }) {
   const [rows, setRows] = useState(null);
+  const [canManage, setCanManage] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
+  const [featureId, setFeatureId] = useState("");
+  const [resubmitting, setResubmitting] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("ALL");
@@ -106,7 +128,8 @@ export default function SkillIdeasLog({ currentUser = null }) {
     if (!res.ok) throw new Error(j.error || "Could not update the draft.");
     return j;
   };
-  const openDraft = async (ideaId) => {
+  const openDraft = async (ideaId, resubmit = false) => {
+    setResubmitting(resubmit);
     try {
       setDraftError("");
       setDraftMissing("");
@@ -187,15 +210,19 @@ export default function SkillIdeasLog({ currentUser = null }) {
 
   const load = () => {
     setError("");
-    fetch("/api/skill-ideas", { credentials: "include" })
+    fetch(showDeleted ? "/api/skill-ideas?includeDeleted=1" : "/api/skill-ideas", { credentials: "include" })
       .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
-      .then(({ ok, j }) => (ok ? setRows(j.ideas || []) : setError(j.error || "Could not load.")))
+      .then(({ ok, j }) => {
+        if (!ok) return setError(j.error || "Could not load.");
+        setCanManage(Boolean(j.canDelete));
+        setRows(j.ideas || []);
+      })
       .catch(() => setError("Could not load."));
   };
-  useEffect(load, []);
+  useEffect(load, [showDeleted]);
 
   const isAdmin = String(currentUser?.role || "").trim() === "ADMIN" || (rows || []).some((r) => r.canDelete);
-  const canBulkDelete = (rows || []).some((r) => r.canDelete);
+  const canBulkDelete = canManage || (rows || []).some((r) => r.canDelete);
   const canGhost = (rows || []).some((r) => r.canGhostShare) ||
     String(currentUser?.role || "").trim() === "ADMIN" ||
     String(currentUser?.orgRole || "").toUpperCase() === "BUSINESS_HEAD" ||
@@ -208,6 +235,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
     const bandOf = (x) => (x > 80 ? 0 : x >= 60 ? 1 : x >= 50 ? 2 : x >= 30 ? 3 : x >= 20 ? 4 : 5); // lock-ok: stats-label
     const labels = ["Excellent", "Good", "Average", "Bad", "Very bad", "Pathetic"];
     const kept = (rows || []).filter((r) => {
+      if (r.deleted) return false;
       const day = r.recordedAt ? new Date(new Date(r.recordedAt).getTime() + 19800000).toISOString().slice(0, 10) : "";
       if (!day || day.slice(0, 4) !== trendYear) return false;
       if (trendTeam && r.submittedTeam !== trendTeam) return false;
@@ -341,6 +369,49 @@ export default function SkillIdeasLog({ currentUser = null }) {
     }
   };
 
+  const restoreIdea = async (ideaId) => {
+    setBusy(`res-${ideaId}`);
+    setError("");
+    try {
+      const res = await fetch("/api/skill-ideas", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "restore", ideaId, reason: "Restored from Features" }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Could not restore.");
+      load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const saveLink = (url, filename = "") => {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  const downloadBulk = async (kind, ids = [...selected]) => {
+    setDownloadLink(null);
+    setDownloadNote(`Preparing 0 of ${ids.length} files`);
+    try {
+      const file = await downloadSelectedLogs(ids, kind, {
+        onProgress: (row) => setDownloadNote(`Preparing ${row.prepared || 0} of ${row.total || ids.length} files`),
+      });
+      setDownloadLink(file);
+      setDownloadNote("");
+      saveLink(file.url, file.filename);
+      setSelected(new Set());
+    } catch (e) {
+      setDownloadNote(e.message || "Could not download the selected ideas.");
+    }
+  };
+
   const toggleSelect = (id) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -446,40 +517,84 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const anyBusy = Boolean(busy) || Boolean(ghost?.busy);
   const spin = (key, icon) => (busy === key ? <Loader2 size={13} className="spin" /> : icon);
 
+  const target = shown.find((r) => r.ideaId === featureId) || shown.find((r) => r.ideaId === ideaPage?.ideaId) || shown.find((r) => selected.has(r.ideaId)) || shown[0] || null;
+  const noTarget = !target ? "No idea chosen" : target.deleted ? "This idea is deleted" : "";
+  const allOn = shown.length > 0 && shown.every((r) => selected.has(r.ideaId));
+  const noDownload = selected.size || (target && !target.deleted) ? "" : "Choose or select an idea";
+  const featureDownload = (kind, single) => (selected.size ? downloadBulk(kind) : saveLink(dl(target.ideaId, single)));
+  const clearFilters = () => { setQuery(""); setStatus("ALL"); setScope("all"); setTeam(""); setPerson(""); setMonth(""); setCat(""); };
+  const monthWhy = month && monthRows.length ? "" : "Choose a month first";
+  const featuresView = (
+    <div className="feat-view" data-testid="features-view">
+      <div className="feat-bar">
+        <label className="feat-picker">
+          <span className="mono feat-heading">Idea</span>
+          <select aria-label="Idea" data-testid="feature-idea" value={target?.ideaId || ""} onChange={(e) => setFeatureId(e.target.value)}>
+            {shown.length ? shown.map((r) => (
+              <option key={r.ideaId} value={r.ideaId}>{r.proposition || "Untitled idea"}{r.submittedBy ? ` · ${r.submittedBy}` : ""}{r.deleted ? " (deleted)" : ""}</option>
+            )) : <option value="">No ideas match</option>}
+          </select>
+        </label>
+        {target ? <span className="log-score-chip">{target.total} / {target.totalMax} · {target.verdict}</span> : null}
+        <span className="log-sub">{selected.size} selected. Downloads use the selected ideas, or this idea when none is selected.</span>
+      </div>
+      <div className="feat-grid">
+        <FeatureGroup title="Ideas">
+          <FeatureButton label="Compare versions" data-testid="compare-btn" why={!target ? "No idea chosen" : target.resubmissions > 0 ? "" : "No resubmissions yet"} onClick={() => openCompare(target.ideaId)} />
+          <FeatureButton label="Resubmit" data-testid="resubmit-btn" why={noTarget || (target.mine ? "" : "Own ideas only")} onClick={() => openDraft(target.ideaId, true)} />
+          <FeatureButton label="Share anonymously" data-testid="ghost-mode-btn" why={noTarget || (canGhost || target.canGhostShare ? "" : "Not available for this idea")} onClick={() => { if (!anyBusy) openGhost(target); }} />
+          <FeatureButton label="Test changes" data-testid="test-changes-btn" why={noTarget} onClick={() => openDraft(target.ideaId)} />
+        </FeatureGroup>
+        <FeatureGroup title="Downloads">
+          <FeatureButton label="Inputs Excel" data-testid="skill-download-inputs_excel" why={noDownload} onClick={() => featureDownload("inputs_excel", "inputs-xlsx")} />
+          <FeatureButton label="Inputs PDF" data-testid="skill-download-input_pdf" why={noDownload} onClick={() => featureDownload("input_pdf", "inputs")} />
+          <FeatureButton label="Bulk Output PDFs" data-testid="skill-download-output_pdf" why={noDownload} onClick={() => downloadBulk("output_pdf", selected.size ? [...selected] : [target.ideaId])} />
+          <FeatureButton label={shown.length && filtered ? `Export Excel (${shown.length})` : "Export Excel"} why={shown.length ? "" : "No ideas match"} onClick={() => { if (!anyBusy) exportExcel(); }} />
+          {isAdmin ? (
+            <>
+              <FeatureButton label={`Month Inputs Excel${month ? ` (${monthRows.length})` : ""}`} why={monthWhy} onClick={() => { if (!anyBusy) monthInputsExcel(); }} />
+              <FeatureButton label={`Month Inputs PDF${month ? ` (${monthRows.length})` : ""}`} why={monthWhy} onClick={() => { if (!anyBusy) monthInputsPdf(); }} />
+              <FeatureButton label="Month Output PDF" why={monthWhy} onClick={() => { if (!anyBusy) monthOutputPdf(); }} />
+            </>
+          ) : null}
+          {busy ? <span className="log-sub"><Loader2 size={13} className="spin" /> Working…</span> : null}
+        </FeatureGroup>
+        <FeatureGroup title="Selection">
+          <FeatureButton label={allOn ? "Clear selection" : "Select all"} data-testid="select-all-btn" why={shown.length ? "" : "No ideas match"} onClick={toggleSelectAllShown} />
+          {canBulkDelete ? (
+            <>
+              <FeatureButton label={showDeleted ? "Hide deleted" : "Show deleted"} data-testid="show-deleted-btn" aria-pressed={showDeleted} onClick={() => { setSelected(new Set()); setConfirm(null); setShowDeleted((v) => !v); }} />
+              <FeatureButton label={`Delete selected${selected.size ? ` (${selected.size})` : ""}`} danger data-testid="skill-delete-selected" why={selected.size ? "" : "Select ideas first"} onClick={() => { if (!anyBusy) beginDelete([...selected]); }} />
+            </>
+          ) : null}
+          <FeatureButton label="Refresh" data-testid="refresh-btn" onClick={() => { if (!anyBusy) load(); }} />
+        </FeatureGroup>
+        {canBulkDelete ? (
+          <FeatureGroup title="Admin">
+            <FeatureButton label="Delete idea" danger data-testid="delete-idea-btn" why={noTarget} onClick={() => { if (!anyBusy) beginDelete([target.ideaId]); }} />
+            <FeatureButton label="Restore idea" data-testid="restore-idea-btn" why={target?.deleted ? "" : "Choose a deleted idea"} onClick={() => { if (!anyBusy) restoreIdea(target.ideaId); }} />
+          </FeatureGroup>
+        ) : null}
+      </div>
+    </div>
+  );
+
   return (
     <section className="log-card" data-testid="skill-ideas-log" style={{ marginBottom: 16 }}>
       <div className="log-card-head">
         <div>
           <p className="mono log-stat-kicker">Screened in Claude (6 Filters skill)</p>
-          <h2 className="log-title">Skill screenings</h2>
+          <h2 className="log-title">{features ? "Features" : "Skill screenings"}</h2>
           <p className="log-sub">
             Every idea screened with the Claude skill is saved here automatically, by who submitted it and their team.
             You see your own ideas; team leads see their team; Business Heads see their division. Only the platform admin can delete an idea.
           </p>
         </div>
-        <div className="log-head-actions">
-          <button type="button" className="log-btn" onClick={load} disabled={anyBusy}><RefreshCw size={15} /> Refresh</button>
-          <button type="button" className="log-btn" onClick={exportExcel} disabled={anyBusy || !shown.length} title="Export matching ideas to Excel">
-            {spin("excel", <Download size={15} />)}
-            {shown.length && filtered ? `Export Excel (${shown.length})` : "Export Excel"}
-          </button>
-          {isAdmin ? (
-            <>
-              <button type="button" className="log-btn" onClick={monthInputsExcel} disabled={anyBusy || !month || !monthRows.length} title={month ? `Export all ${monthLabel(month)} entered inputs to Excel` : "Choose a month first"}>
-                {spin("m-xl", <Download size={15} />)} Month Inputs Excel{month ? ` (${monthRows.length})` : ""}
-              </button>
-              <button type="button" className="log-btn" onClick={monthInputsPdf} disabled={anyBusy || !month || !monthRows.length} title={month ? `Export all ${monthLabel(month)} entered inputs as one PDF` : "Choose a month first"}>
-                {spin("m-in", <FileDown size={15} />)} Month Inputs PDF{month ? ` (${monthRows.length})` : ""}
-              </button>
-              <button type="button" className="log-btn" onClick={monthOutputPdf} disabled={anyBusy || !month || !monthRows.length} title={month ? `Export ${monthLabel(month)} Go/No-Go outputs as one PDF` : "Choose a month first"}>
-                {spin("m-out", <FileDown size={15} />)} Month Output PDF
-              </button>
-            </>
-          ) : null}
-        </div>
       </div>
 
-      {confirm ? (
+      {features ? featuresView : null}
+
+      {features && confirm ? (
         <div className="log-delete-all" role="alertdialog" aria-labelledby="skill-del-title" data-testid="skill-delete-confirm">
           <p id="skill-del-title" className="log-sub" style={{ fontWeight: 600 }}>
             Do you want to delete?
@@ -513,7 +628,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
         </div>
       ) : null}
 
-      {ghost ? (
+      {features && ghost ? (
         <div className="log-delete-all" data-testid="ghost-share-panel">
           <p className="mono log-stat-kicker">Ghost Mode</p>
           <h3 className="log-title" style={{ fontSize: 16, margin: "4px 0 8px" }}>
@@ -558,129 +673,26 @@ export default function SkillIdeasLog({ currentUser = null }) {
         </div>
       ) : null}
 
-      <div className="log-toolbar">
-        <label className="log-search">
-          <Search size={15} aria-hidden="true" />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, team, or idea" aria-label="Search name, team, or idea" />
-        </label>
-        <div className="log-scoped-filters">
-          <label><span className="sr-only">View</span>
-            <select value={scope} onChange={(e) => setScope(e.target.value)} aria-label="View">
-              <option value="mine">Mine</option>
-              <option value="team">My team's</option>
-              <option value="all">All I can see</option>
-            </select>
-          </label>
-          <label><span className="sr-only">Team-wise ideas</span>
-            <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team-wise ideas submitted">
-              <option value="">Team-wise ideas — all teams</option>
-              {SUBMITTER_DEPARTMENTS.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </label>
-          <label><span className="sr-only">Month-wise ideas</span>
-            <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month-wise ideas submitted">
-              <option value="">Month-wise ideas — all months</option>
-              {months.map((k) => <option key={k} value={k}>{monthLabel(k)}</option>)}
-            </select>
-          </label>
-          <label><span className="sr-only">Submitter</span>
-            <select value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Filter by submitter">
-              <option value="">All submitters</option>
-              {people.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-          </label>
-          <label><span className="sr-only">Category</span>
-            <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category">
-              <option value="">All categories</option>
-              {CATEGORY_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
-            </select>
-          </label>
+      {!features && filtered ? (
+        <div className="feat-bar" data-testid="skill-filtered">
+          <span className="mono log-sort">Filtered · {shown.length} of {(rows || []).length}</span>
+          <button type="button" className="log-btn" onClick={clearFilters}>Clear filters</button>
         </div>
-        <div className="log-pills" role="tablist" aria-label="Skill screening status filter">
-          {PILLS.map((p) => (
-            <button key={p.id} type="button" role="tab" aria-selected={status === p.id}
-              className={`skill-pill${status === p.id ? " is-active" : ""}`}
-              onClick={() => setStatus(status === p.id ? "ALL" : p.id)}>
-              {p.label}<span className="mono">{counts[p.id] ?? 0}</span>
-            </button>
-          ))}
-        </div>
-        <div className="log-toolbar-meta">
-          <span className="mono log-sort">Sorted by last updated</span>
-          <div className="log-legend" aria-label="Filter bar colour key">
-            <span><i className="tone-pass" /> 14+ of 20</span>
-            <span><i className="tone-review" /> 10–13</span>
-            <span><i className="tone-fail" /> Below 10</span>
-          </div>
-          {canBulkDelete ? (
-            <div className="log-delete-all-actions" style={{ marginLeft: "auto" }}>
-              <span className="mono log-sort">{selected.size} selected</span>
-              <button
-                type="button"
-                className="log-btn log-btn-danger"
-                disabled={anyBusy || selected.size === 0}
-                data-testid="skill-delete-selected"
-                onClick={() => beginDelete([...selected])}
-              >
-                <Trash2 size={15} /> Delete selected{selected.size ? ` (${selected.size})` : ""}
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </div>
+      ) : null}
 
-      {selected.size > 0 ? (
+      {!features && selected.size > 0 ? (
         <div className="log-delete-all" data-testid="skill-select-bar">
           <p style={{ fontWeight: 600 }}>{selected.size} selected</p>
           <div className="log-delete-all-actions">
             <span>Download selected</span>
             {[
-              ["output_pdf", `Output PDFs (${selected.size})`],
-              ["inputs_excel", `Inputs Excel (${selected.size})`],
-              ["input_pdf", `Inputs PDF (${selected.size})`],
+              ["input_pdf", `Input PDF (${selected.size})`],
+              ["output_pdf", `Output PDF (${selected.size})`],
             ].map(([kind, label]) => (
-              <button
-                key={kind}
-                type="button"
-                className="log-btn"
-                disabled={anyBusy}
-                data-testid={`skill-download-${kind}`}
-                onClick={async () => {
-                  const ids = [...selected];
-                  setDownloadLink(null);
-                  setDownloadNote(`Preparing 0 of ${ids.length} files`);
-                  try {
-                    const file = await downloadSelectedLogs(ids, kind, {
-                      onProgress: (row) => setDownloadNote(`Preparing ${row.prepared || 0} of ${row.total || ids.length} files`),
-                    });
-                    setDownloadLink(file);
-                    setDownloadNote("");
-                    const a = document.createElement("a");
-                    a.href = file.url;
-                    a.download = file.filename;
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                    setSelected(new Set());
-                  } catch (e) {
-                    setDownloadNote(e.message || "Could not download the selected ideas.");
-                  }
-                }}
-              >
+              <button key={kind} type="button" className="log-btn" disabled={anyBusy} data-testid={`skill-download-${kind}`} onClick={() => downloadBulk(kind)}>
                 {label}
               </button>
             ))}
-            {canBulkDelete ? (
-              <button
-                type="button"
-                className="log-btn log-btn-danger"
-                disabled={anyBusy}
-                data-testid="skill-delete-selected"
-                onClick={() => beginDelete([...selected])}
-              >
-                <Trash2 size={15} /> Delete selected
-              </button>
-            ) : null}
             <button type="button" className="log-btn" disabled={anyBusy} onClick={() => setSelected(new Set())}>
               Clear
             </button>
@@ -713,10 +725,6 @@ export default function SkillIdeasLog({ currentUser = null }) {
             <div>
               <p>Version {ideaPage.doc.version} · {ideaPage.doc.total} / {ideaPage.doc.totalMax} · {ideaPage.doc.verdict}</p>
               <p>{(ideaPage.doc.scores ? ["f1", "f2", "f3", "f4", "f5"].map((k, i) => `F${i + 1} ${ideaPage.doc.scores[k]?.score ?? "—"}/20`) : []).join(" · ")}</p>
-              {(ideaPage.doc.resubmissions > 0 || (ideaPage.doc.version || 0) > 1) ? (
-                <button type="button" className="log-btn" data-testid="idea-compare-btn" onClick={() => openCompare(ideaPage.ideaId)}>Compare</button>
-              ) : null}
-              <button type="button" className="log-btn" data-testid="test-changes-btn" onClick={() => openDraft(ideaPage.ideaId)}>Test changes</button>
               <table className="log-table">
                 <tbody>
                   {Object.entries(ideaPage.doc.inputs || {}).map(([k, v]) => (
@@ -728,13 +736,14 @@ export default function SkillIdeasLog({ currentUser = null }) {
           ) : null}
         </div>
       ) : null}
-      {draft ? (
+      {features && draft ? (
         <div className="log-card draft-panel" data-testid="draft-panel" style={{ marginBottom: 12 }}>
           <div className="log-card-head">
-            <h2 className="log-title">Test changes</h2>
+            <h2 className="log-title">{resubmitting ? "Resubmit" : "Test changes"}</h2>
             <button type="button" className="log-btn" onClick={() => setDraft(null)}>Close</button>
           </div>
           <p>Saved version {draft.saved?.version}: {draft.saved?.total} / {draft.saved?.totalMax} · {draft.saved?.verdict}. Resubmissions used: {draft.resubmissions}.</p>
+          {resubmitting ? <p>Edit the inputs, score the draft, then choose Save as resubmission.</p> : null}
           {!draft.draft?.result ? <p>The draft is not scored until you test the changes. It is not a resubmission.</p> : null}
           {["Your name", "Select your team"].map((field) => (
             <label key={field} className="draft-field draft-locked">
@@ -807,7 +816,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
           {draftError ? <p className="draft-error" data-testid="draft-error">{draftError}</p> : null}
         </div>
       ) : null}
-      {compare ? (
+      {features && compare ? (
         <div className="log-card" data-testid="compare-panel" style={{ marginBottom: 12 }}>
           <div className="log-card-head">
             <h2 className="log-title">Compare versions</h2>
@@ -846,6 +855,81 @@ export default function SkillIdeasLog({ currentUser = null }) {
           ) : null}
         </div>
       ) : null}
+      {error ? <p style={{ color: "#b3261e" }}>{error}</p> : null}
+      {rows === null && !error ? <p><Loader2 size={14} className="spin" /> Loading…</p> : null}
+      {rows && !shown.length ? (
+        <div className="log-empty">{rows.length === 0 ? "No skill-screened ideas yet." : "No rows match this search or filter."}</div>
+      ) : null}
+      {features ? (
+        <>
+          <div className="feat-section" data-testid="features-filters">
+            <h3 className="mono feat-heading">Filters</h3>
+      <div className="log-toolbar">
+        <label className="log-search">
+          <Search size={15} aria-hidden="true" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, team, or idea" aria-label="Search name, team, or idea" />
+        </label>
+        <div className="log-scoped-filters">
+          <label><span className="sr-only">View</span>
+            <select value={scope} onChange={(e) => setScope(e.target.value)} aria-label="View">
+              <option value="mine">Mine</option>
+              <option value="team">My team's</option>
+              <option value="all">All I can see</option>
+            </select>
+          </label>
+          <label><span className="sr-only">Team-wise ideas</span>
+            <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team-wise ideas submitted">
+              <option value="">Team-wise ideas — all teams</option>
+              {SUBMITTER_DEPARTMENTS.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </label>
+          <label><span className="sr-only">Month-wise ideas</span>
+            <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month-wise ideas submitted">
+              <option value="">Month-wise ideas — all months</option>
+              {months.map((k) => <option key={k} value={k}>{monthLabel(k)}</option>)}
+            </select>
+          </label>
+          <label><span className="sr-only">Submitter</span>
+            <select value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Filter by submitter">
+              <option value="">All submitters</option>
+              {people.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+          </label>
+          <label><span className="sr-only">Category</span>
+            <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category">
+              <option value="">All categories</option>
+              {CATEGORY_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="log-pills" role="tablist" aria-label="Skill screening status filter">
+          {PILLS.map((p) => (
+            <button key={p.id} type="button" role="tab" aria-selected={status === p.id}
+              className={`skill-pill${status === p.id ? " is-active" : ""}`}
+              onClick={() => setStatus(status === p.id ? "ALL" : p.id)}>
+              {p.label}<span className="mono">{counts[p.id] ?? 0}</span>
+            </button>
+          ))}
+        </div>
+        <div className="log-toolbar-meta">
+          <span className="mono log-sort">Sorted by last updated</span>
+          <div className="log-legend" aria-label="Filter bar colour key">
+            <span><i className="tone-pass" /> 14+ of 20</span>
+            <span><i className="tone-review" /> 10–13</span>
+            <span><i className="tone-fail" /> Below 10</span>
+          </div>
+        </div>
+      </div>
+
+            <div className="feat-select-list">
+              {shown.map((r) => (
+                <label key={r.ideaId}>
+                  <input type="checkbox" checked={selected.has(r.ideaId)} onChange={() => toggleSelect(r.ideaId)} />
+                  <span>{r.proposition || "Untitled idea"}{r.deleted ? " (deleted)" : ""}</span>
+                </label>
+              ))}
+            </div>
+          </div>
       {rows ? <div className="log-card" data-testid="trends-panel" style={{ marginBottom: 12 }}>
         <h2 className="log-title">Trends</h2>
         <div className="log-scoped-filters">
@@ -889,29 +973,19 @@ export default function SkillIdeasLog({ currentUser = null }) {
           </tbody>
         </table>
       </div> : null}
-      {error ? <p style={{ color: "#b3261e" }}>{error}</p> : null}
-      {rows === null && !error ? <p><Loader2 size={14} className="spin" /> Loading…</p> : null}
-      {rows && !shown.length ? (
-        <div className="log-empty">{rows.length === 0 ? "No skill-screened ideas yet." : "No rows match this search or filter."}</div>
+        </>
       ) : null}
-      {shown.length ? (
+      {!features && shown.length ? (
         <div className="log-table-wrap">
           <table className="log-table" aria-rowcount={shown.length}>
             <thead>
               <tr>
-                <th style={{ width: 36 }}>
-                  <input
-                    type="checkbox"
-                    aria-label="Select all shown ideas"
-                    checked={shown.length > 0 && shown.every((r) => selected.has(r.ideaId))}
-                    onChange={toggleSelectAllShown}
-                  />
-                </th>
+                <th style={{ width: 36 }}><span className="sr-only">Select</span></th>
                 <th>Status</th><th>Proposition</th><th>Team</th><th>Created by</th>
                 <th title="Manager review">Mgr review</th>
                 <th title="Advisory Ghost Mode votes — never change score or verdict">Ghost votes</th>
                 <th>Filters</th><th>Submitted</th>
-                <th className="log-th-actions">Export</th>
+                <th className="log-th-actions">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -932,6 +1006,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
                     <td>
                       <div className="log-status-cell">
                         <span className={`research-badge log-verdict used tone-${r.verdict}`}>{r.verdict}</span>
+                        {r.deleted ? <span className="research-badge log-verdict used tone-NO-GO">Deleted</span> : null}
                         {pct != null ? <span className="log-score-chip">Score {pct}%</span> : null}
                         <span className="log-score-chip" data-testid="resubmission-count">
                           {r.resubmissions > 0 ? `${r.resubmissions} resubmission${r.resubmissions === 1 ? "" : "s"}` : "No resubmission"}
@@ -981,38 +1056,16 @@ export default function SkillIdeasLog({ currentUser = null }) {
                       <span>{when ? when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
                     </td>
                     <td className="log-actions-cell">
-                      <div className="log-row-actions">
-                        {r.resubmissions > 0 ? (
-                          <button type="button" className="log-export-btn" data-testid="compare-btn" onClick={() => openCompare(r.ideaId)}>
-                            <span>Compare</span>
-                          </button>
-                        ) : null}
-                        {(canGhost || r.canGhostShare) ? (
-                          <button
-                            type="button"
-                            className="log-export-btn"
-                            data-testid="ghost-mode-btn"
-                            title="Share anonymously with other Business Heads for an advisory GO or NO-GO"
-                            disabled={anyBusy}
-                            onClick={() => openGhost(r)}
-                          >
-                            <span>Ghost Mode</span>
-                          </button>
-                        ) : null}
+                      <div className="skill-row-actions">
+                        <button type="button" className="log-export-btn" data-testid="open-idea-btn" onClick={() => openIdea(r.ideaId)}>
+                          <span>Open</span>
+                        </button>
+                        <a className="log-export-btn" style={{ textDecoration: "none" }} href={dl(r.ideaId, "inputs")} download title="Download the entered inputs as a PDF">
+                          <FileDown size={13} /><span>Input PDF</span>
+                        </a>
                         <a className="log-export-btn log-export-btn-output" style={{ textDecoration: "none" }} href={dl(r.ideaId, "output")} download title="Download the Go/No-Go output as a PDF">
                           <FileDown size={13} /><span>Output PDF</span>
                         </a>
-                        <a className="log-export-btn" style={{ textDecoration: "none" }} href={dl(r.ideaId, "inputs")} download title="Download the entered inputs as a PDF">
-                          <FileDown size={13} /><span>Inputs PDF</span>
-                        </a>
-                        <a className="log-export-btn" style={{ textDecoration: "none" }} href={dl(r.ideaId, "inputs-xlsx")} download title="Download the entered inputs as an Excel file">
-                          <Download size={13} /><span>Inputs Excel</span>
-                        </a>
-                        {r.canDelete ? (
-                          <button type="button" className="log-del" title="Delete this idea" disabled={anyBusy} onClick={() => beginDelete([r.ideaId])}>
-                            <Trash2 size={13} /><span>Delete</span>
-                          </button>
-                        ) : null}
                       </div>
                     </td>
                   </tr>
