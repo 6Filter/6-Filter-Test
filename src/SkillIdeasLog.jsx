@@ -83,33 +83,82 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const [draft, setDraft] = useState(null); // what-if draft view
   const [draftEdits, setDraftEdits] = useState({});
   const [draftNotes, setDraftNotes] = useState({});
+  const [draftBusy, setDraftBusy] = useState("");
+  const [draftError, setDraftError] = useState("");
+  const [draftMissing, setDraftMissing] = useState("");
   const trendYearNow = new Date(Date.now() + 19800000).toISOString().slice(0, 4);
   const [trendTeam, setTrendTeam] = useState("");
   const [trendDivision, setTrendDivision] = useState("");
   const [trendPeriod, setTrendPeriod] = useState("monthly");
   const [trendYear, setTrendYear] = useState(trendYearNow);
+  // The website's signed-in identity is the Slack-verified session cookie sent with credentials.
   const draftCall = async (action, extra = {}) => {
     const res = await fetch("/api/skill-ideas", {
       method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: `draft_${action}`, ideaId: draft?.ideaId || ideaPage?.ideaId, ...extra }),
+      body: JSON.stringify({
+        action: `draft_${action}`,
+        ideaId: draft?.ideaId || ideaPage?.ideaId,
+        ...extra,
+      }),
     });
-    const j = await res.json();
+    let j = {};
+    try { j = await res.json(); } catch { throw new Error("Could not read the scoring response."); }
     if (!res.ok) throw new Error(j.error || "Could not update the draft.");
     return j;
   };
   const openDraft = async (ideaId) => {
     try {
+      setDraftError("");
+      setDraftMissing("");
       const res = await fetch("/api/skill-ideas", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "draft_get", ideaId }),
       });
-      const j = await res.json();
+      let j = {};
+      try { j = await res.json(); } catch { throw new Error("Could not open the draft."); }
       if (!res.ok) throw new Error(j.error || "Could not open the draft.");
       setDraft(j);
       setDraftEdits(j.draft?.inputs || j.saved?.inputs || {});
       setDraftNotes({});
     } catch (e) {
       setError(e.message || "Could not open the draft.");
+    }
+  };
+  const lockedDraftValue = (field) => {
+    if (field === "Your name") return draft?.identity?.name || currentUser?.name || "";
+    if (field === "Select your team") return draft?.identity?.team || currentUser?.team || "";
+    return draftEdits[field] ?? "";
+  };
+  const missingDraftFields = () => {
+    const required = draft?.requiredFields || [];
+    const saved = draft?.saved?.inputs || {};
+    return required.filter((field) => {
+      if (!(field in saved) || (draft?.fixedFields || []).includes(field)) return false;
+      const value = String(lockedDraftValue(field) ?? "").trim();
+      return !value || value === "[NOT PROVIDED]";
+    });
+  };
+  const scoreDraft = async () => {
+    setDraftError("");
+    const missing = missingDraftFields();
+    if (missing.length) {
+      setDraftMissing(missing.length === 1 ? `Fill in the required field: ${missing[0]}.` : `Fill in the required fields: ${missing.join(", ")}.`);
+      return;
+    }
+    setDraftMissing("");
+    setDraftBusy("score");
+    try {
+      const inputValues = { ...draftEdits };
+      delete inputValues["Your name"];
+      delete inputValues["Select your team"];
+      const j = await draftCall("save", { inputValues });
+      if (!j.draft?.result) throw new Error(j.error || "Could not score the draft.");
+      setDraft(j);
+      setDraftEdits(j.draft?.inputs || draftEdits);
+    } catch (e) {
+      setDraftError(e.message || "Could not score the draft.");
+    } finally {
+      setDraftBusy("");
     }
   };
 
@@ -680,64 +729,82 @@ export default function SkillIdeasLog({ currentUser = null }) {
         </div>
       ) : null}
       {draft ? (
-        <div className="log-card" data-testid="draft-panel" style={{ marginBottom: 12 }}>
+        <div className="log-card draft-panel" data-testid="draft-panel" style={{ marginBottom: 12 }}>
           <div className="log-card-head">
             <h2 className="log-title">Test changes</h2>
             <button type="button" className="log-btn" onClick={() => setDraft(null)}>Close</button>
           </div>
           <p>Saved version {draft.saved?.version}: {draft.saved?.total} / {draft.saved?.totalMax} · {draft.saved?.verdict}. Resubmissions used: {draft.resubmissions}.</p>
-          {draft.draft?.result ? (
-            <p data-testid="draft-score">Draft: {draft.draft.result.total} / {draft.draft.result.totalMax} · {draft.draft.result.verdict}. Calculator {draft.draft.result.calculator?.fingerprint}. F2 gate {draft.draft.result.calculator?.gates?.F2?.pass ? "pass" : "fail"}. F5 gate {draft.draft.result.calculator?.gates?.F5?.pass ? "pass" : "fail"}.</p>
-          ) : <p>The draft is not scored until you test the changes. It is not a resubmission.</p>}
-          {Object.keys(draft.saved?.inputs || {}).map((field) => {
+          {!draft.draft?.result ? <p>The draft is not scored until you test the changes. It is not a resubmission.</p> : null}
+          {["Your name", "Select your team"].map((field) => (
+            <label key={field} className="draft-field draft-locked">
+              <span>{field}</span>
+              <input value={lockedDraftValue(field)} readOnly disabled tabIndex={-1} />
+              <small>Verified by Slack code</small>
+            </label>
+          ))}
+          {Object.keys(draft.saved?.inputs || {}).filter((field) => field !== "Your name" && field !== "Select your team").map((field) => {
             const fixed = (draft.fixedFields || []).includes(field);
             const changed = String(draftEdits[field] ?? "") !== String(draft.saved.inputs[field] ?? "");
             return (
-              <label key={field} style={{ display: "block", marginBottom: 6, background: changed ? "#fff4d6" : undefined }}>
+              <label key={field} className="draft-field" style={{ background: changed ? "#fff4d6" : undefined }}>
                 <span>{field}{fixed ? " (fixed)" : changed ? " (changed)" : ""}</span>
                 <input
                   value={draftEdits[field] ?? ""}
                   disabled={fixed}
                   onChange={(e) => setDraftEdits((cur) => ({ ...cur, [field]: e.target.value }))}
-                  style={{ width: "100%" }}
                 />
                 {changed && draft.draft ? (
                   <input
                     placeholder="Reason for this change"
                     value={draftNotes[field] || ""}
                     onChange={(e) => setDraftNotes((cur) => ({ ...cur, [field]: e.target.value }))}
-                    style={{ width: "100%", marginTop: 4 }}
+                    style={{ marginTop: 4 }}
                   />
                 ) : null}
               </label>
             );
           })}
-          <div className="log-row-actions">
-            <button type="button" className="log-btn" onClick={async () => {
-              try {
-                const j = await draftCall("save", { inputValues: draftEdits });
-                setDraft(j);
-                setDraftEdits(j.draft?.inputs || draftEdits);
-              } catch (e) { setError(e.message); }
-            }}>Score draft</button>
-            <button type="button" className="log-btn" data-testid="discard-draft" onClick={async () => {
+          {draft.draft?.result ? (
+            <div className="draft-result" data-testid="draft-score">
+              <b>Draft result</b>
+              <p>Draft: {draft.draft.result.total} / {draft.draft.result.totalMax} · {draft.draft.result.verdict}. Calculator {draft.draft.result.calculator?.fingerprint}. F2 gate {draft.draft.result.calculator?.gates?.F2?.pass ? "pass" : "fail"}. F5 gate {draft.draft.result.calculator?.gates?.F5?.pass ? "pass" : "fail"}.</p>
+              <p>{(draft.draft.result.filterScores || []).map((s, i) => `F${i + 1} ${s}/20`).join(" · ")}</p>
+            </div>
+          ) : null}
+          <div className="draft-actions">
+            <button type="button" className="log-btn" data-testid="discard-draft" disabled={Boolean(draftBusy)} onClick={async () => {
+              setDraftError("");
+              setDraftMissing("");
+              setDraftBusy("discard");
               try {
                 const j = await draftCall("discard");
                 setDraft(j);
                 setDraftEdits(j.saved?.inputs || {});
                 setDraftNotes({});
-              } catch (e) { setError(e.message); }
+              } catch (e) { setDraftError(e.message); }
+              finally { setDraftBusy(""); }
             }}>Discard draft</button>
-            <button type="button" className="log-btn" onClick={async () => {
-              try {
-                const saved = await draftCall("submit", { changeNotes: draftNotes });
-                setDraft(null);
-                load();
-                setError("");
-                if (saved?.version) openIdea(ideaPage?.ideaId || draft.ideaId);
-              } catch (e) { setError(e.message); }
-            }}>Save as resubmission</button>
+            <div className="draft-actions-right">
+              <button type="button" className="log-btn" disabled={Boolean(draftBusy)} onClick={async () => {
+                setDraftError("");
+                setDraftBusy("submit");
+                try {
+                  const saved = await draftCall("submit", { changeNotes: draftNotes });
+                  setDraft(null);
+                  load();
+                  setError("");
+                  if (saved?.version) openIdea(ideaPage?.ideaId || draft.ideaId);
+                } catch (e) { setDraftError(e.message); }
+                finally { setDraftBusy(""); }
+              }}>Save as resubmission</button>
+              <button type="button" className="log-btn" data-testid="score-draft" disabled={Boolean(draftBusy)} onClick={scoreDraft}>
+                {draftBusy === "score" ? "Scoring..." : "Score draft"}
+              </button>
+              {draftMissing ? <span className="draft-missing" data-testid="draft-missing">{draftMissing}</span> : null}
+            </div>
           </div>
+          {draftError ? <p className="draft-error" data-testid="draft-error">{draftError}</p> : null}
         </div>
       ) : null}
       {compare ? (

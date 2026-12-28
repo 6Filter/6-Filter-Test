@@ -32,6 +32,8 @@ const inputs = {
   "Net margin % at scale": "52",
   "GST rate %": "18",
   "MRP after tax (Rs)": "20",
+  "Your name": "Typed Name",
+  "Select your team": "Sales",
   "Trade / channel deductions % of ex-GST value": "30",
   "Net realisation per unit (Rs, company revenue - not MRP)": "11.5",
   "Channel route": "All channels",
@@ -59,8 +61,14 @@ try {
     fundamentals: { f4: [3, 3, 3, 3, 2], categoryGrowth: 3 },
   });
 
-  const changed = { ...inputs, "Declared gap (points, floor 2)": "1", "Functional core stability": "Changed by the draft" };
+  const changed = { ...inputs, "Your name": "Someone Else", "Select your team": "Finance", "Declared gap (points, floor 2)": "1", "Functional core stability": "Changed by the draft" };
   const draft = await handleIdeaDraft(owner, { ideaId: saved.ideaId, action: "save", inputValues: changed });
+  assert.equal(draft.draft.inputs["Your name"], owner.name);
+  assert.equal(draft.draft.inputs["Select your team"], owner.team);
+  assert.equal(draft.identity.name, owner.name);
+  assert.equal(draft.identity.team, owner.team);
+  assert.ok(draft.fixedFields.includes("Your name"));
+  assert.ok(draft.fixedFields.includes("Select your team"));
   const expected = calcSixFilter(calculatorInputFromForm({ ...changed, "Functional core stability": "Stable format" }));
   assert.equal(draft.draft.result.calculator.fingerprint, expected.fingerprint);
   assert.equal(draft.draft.result.calculator.caps.F1_max, expected.caps.F1_max);
@@ -77,6 +85,19 @@ try {
   assert.equal(row.total, 72);
   assert.equal(row.resubmissions, 0);
 
+  const { createHash } = await import("node:crypto");
+  const shared = { id: "shared", name: "Shared Account", email: "shared@t.test", role: "BM", team: "Sales" };
+  await query(
+    `INSERT INTO sf_identity_session (token_hash, account_email, verified_email, verified_name, verified_team, expires_at)
+     VALUES ($1,$2,$3,$4,$5, NOW() + INTERVAL '1 hour')`,
+    [createHash("sha256").update("draft-token").digest("hex"), shared.email, owner.email, owner.name, owner.team]
+  );
+  const viaToken = await callSkillTool(shared, "idea_draft", { identityToken: "draft-token", ideaId: saved.ideaId, action: "save", inputValues: changed });
+  assert.equal(viaToken.identity.name, owner.name);
+  assert.equal(viaToken.draft.inputs["Your name"], owner.name);
+  assert.equal(viaToken.draft.inputs["Select your team"], owner.team);
+  assert.equal(viaToken.draft.result.calculator.fingerprint, expected.fingerprint);
+
   const gone = await handleIdeaDraft(owner, { ideaId: saved.ideaId, action: "discard" });
   assert.equal(gone.draft, null);
   const left = await query(`SELECT COUNT(*)::int AS n FROM sf_idea_draft WHERE idea_id = $1`, [saved.ideaId]);
@@ -84,6 +105,16 @@ try {
   const again = (await listSkillIdeasForWeb(owner)).find((r) => r.ideaId === saved.ideaId);
   assert.equal(again.resubmissions, 0);
   assert.equal(again.total, 72);
+
+  await handleIdeaDraft(owner, { ideaId: saved.ideaId, action: "save", inputValues: changed });
+  const resubmitted = await handleIdeaDraft(owner, {
+    ideaId: saved.ideaId,
+    action: "submit",
+    changeNotes: { "Declared gap (points, floor 2)": "The declared gap was revised after testing." },
+  });
+  assert.equal(resubmitted.savedAsResubmission, true);
+  const v2 = await query(`SELECT input_json FROM sf_idea_version WHERE idea_id = $1 AND version = 2`, [saved.ideaId]);
+  assert.equal(JSON.parse(v2[0].input_json)["Your name"], owner.name);
 
   console.log("ok testWhatIfSandbox");
 } finally {
