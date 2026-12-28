@@ -895,8 +895,8 @@ export default function SkillIdeasLog({ currentUser = null }) {
         <div className="log-empty">{rows.length === 0 ? "No skill-screened ideas yet." : "No rows match this search or filter."}</div>
       ) : null}
       {shown.length ? (
-        <div className="log-table-wrap">
-          <table className="log-table" aria-rowcount={shown.length}>
+        <div className="log-table-wrap skill-ideas-wrap">
+          <table className="log-table skill-ideas-table" aria-rowcount={shown.length}>
             <thead>
               <tr>
                 <th style={{ width: 36 }}>
@@ -976,17 +976,25 @@ export default function SkillIdeasLog({ currentUser = null }) {
                         <div className="log-stage">{r.total} / {r.totalMax}</div>
                       </div>
                     </td>
-                    <td className="mono log-submitted">
-                      <span>{when ? when.toLocaleDateString() : ""}</span>
-                      <span>{when ? when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
+                    <td className="mono">
+                      <div className="log-submitted">
+                        <span>{when ? when.toLocaleDateString() : ""}</span>
+                        <span>{when ? when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
+                      </div>
                     </td>
                     <td className="log-actions-cell">
-                      <div className="log-row-actions">
+                      <div className="skill-row-actions">
                         {r.resubmissions > 0 ? (
                           <button type="button" className="log-export-btn" data-testid="compare-btn" onClick={() => openCompare(r.ideaId)}>
                             <span>Compare</span>
                           </button>
-                        ) : null}
+                        ) : (
+                          <span className="skill-action-slot" title="No other version to compare with">
+                            <button type="button" className="log-export-btn" data-testid="compare-btn" disabled>
+                              <span>Compare</span>
+                            </button>
+                          </span>
+                        )}
                         {(canGhost || r.canGhostShare) ? (
                           <button
                             type="button"
@@ -999,6 +1007,13 @@ export default function SkillIdeasLog({ currentUser = null }) {
                             <span>Ghost Mode</span>
                           </button>
                         ) : null}
+                        {r.canDelete ? (
+                          <button type="button" className="log-del" title="Delete this idea" disabled={anyBusy} onClick={() => beginDelete([r.ideaId])}>
+                            <Trash2 size={13} /><span>Delete</span>
+                          </button>
+                        ) : canBulkDelete ? <span className="skill-action-slot" /> : null}
+                      </div>
+                      <div className="log-row-actions skill-row-files">
                         <a className="log-export-btn log-export-btn-output" style={{ textDecoration: "none" }} href={dl(r.ideaId, "output")} download title="Download the Go/No-Go output as a PDF">
                           <FileDown size={13} /><span>Output PDF</span>
                         </a>
@@ -1008,11 +1023,6 @@ export default function SkillIdeasLog({ currentUser = null }) {
                         <a className="log-export-btn" style={{ textDecoration: "none" }} href={dl(r.ideaId, "inputs-xlsx")} download title="Download the entered inputs as an Excel file">
                           <Download size={13} /><span>Inputs Excel</span>
                         </a>
-                        {r.canDelete ? (
-                          <button type="button" className="log-del" title="Delete this idea" disabled={anyBusy} onClick={() => beginDelete([r.ideaId])}>
-                            <Trash2 size={13} /><span>Delete</span>
-                          </button>
-                        ) : null}
                       </div>
                     </td>
                   </tr>

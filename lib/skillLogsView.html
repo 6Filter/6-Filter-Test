@@ -107,6 +107,21 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 .flink{color:var(--ac);font-size:12px;text-decoration:underline;cursor:pointer}
 .flink:hover{filter:brightness(1.1)}
 td.files{white-space:nowrap}
+.lt{max-width:100%;overflow-x:auto}
+th.acth,tr.row td.acts{width:var(--aw);min-width:var(--aw);max-width:var(--aw)}
+tr.row td{vertical-align:middle}
+.ra{display:grid;grid-auto-flow:column;grid-auto-columns:124px;gap:8px;align-items:center}
+.ra>span{display:block;width:124px}
+.ra .btn{display:inline-flex;align-items:center;justify-content:center;width:124px;height:28px;padding:0 8px;margin:0;font-size:11px;line-height:1;text-align:center;white-space:nowrap;box-sizing:border-box}
+.ra .btn:disabled{opacity:.45;cursor:not-allowed;pointer-events:none}
+@media(max-width:700px){
+.lt>table,.lt>table>tbody{display:block;width:100%}.lt>table>thead{display:none}
+.lt tr.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.lt tr.row>td{border:0;padding:0}
+.lt tr.row>td.acts{flex:0 0 100%;width:100%;min-width:0;max-width:none;margin-top:4px}
+.ra{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));max-width:320px}
+.ra>span,.ra .btn{width:100%}
+.lt tr.det,.lt tr.det>td{display:block;width:100%}}
 /*FORM_CSS*/
 </style></head><body>
 <div class="top"><div><h1>6 Filters Test: <span id="ttl">Logs</span></h1><div class="sub" id="who">Loading...</div></div>
@@ -261,7 +276,8 @@ function logs(){
  if(D.truncated)h+='<div class="note">Showing the latest '+D.shown+' of '+D.matching+' ideas. Ask Claude to narrow it by team, month or verdict.</div>';
  if(!shown.length)return h+screeningSummary([])+'<div class="note">No ideas match.</div>';
  const cols=canDel()?9:8;
- h+='<table><thead><tr>'+(canDel()?'<th></th>':'')+'<th>Date</th><th>Proposition</th><th class="hide-s">Division</th><th>Score</th><th>Verdict</th><th>Ghost votes</th><th>Files</th><th></th></tr></thead><tbody>';
+ const anyShare=shown.some(r=>(D.me&&(D.me.canGhost||D.me.verified))||r.canGhost),an=1+(anyShare?1:0)+(canDel()?1:0);
+ h+='<div class="lt"><table style="--aw:'+(an*124+(an-1)*8+12)+'px"><thead><tr>'+(canDel()?'<th></th>':'')+'<th>Date</th><th>Proposition</th><th class="hide-s">Division</th><th>Score</th><th>Verdict</th><th>Ghost votes</th><th>Files</th><th class="acth"></th></tr></thead><tbody>';
  shown.forEach(r=>{
   const canShare=(D.me&&(D.me.canGhost||D.me.verified))||r.canGhost;
   h+='<tr class="row" data-id="'+esc(r.id)+'">'
@@ -273,12 +289,12 @@ function logs(){
    +'<td>'+verdLab(r.v)+'</td>'
    +'<td class="mu">'+ghostLabel(r.ghost)+'</td>'
    +'<td class="files">'+fileCell(r)+'</td>'
-   +'<td class="acts">'
-   +(r.rs>0?'<button class="btn" data-a="cmp" data-id="'+esc(r.id)+'">Compare</button>':"")
-   +(canShare&&!r.deleted?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':"")
+   +'<td class="acts"><div class="ra">'
+   +(r.rs>0?'<button class="btn" data-a="cmp" data-id="'+esc(r.id)+'">Compare</button>':'<span title="No other version to compare with"><button class="btn" disabled aria-label="Compare: no other version to compare with">Compare</button></span>')
+   +(canShare&&!r.deleted?'<button class="btn" data-a="ghost" data-id="'+esc(r.id)+'">Share anonymously</button>':(anyShare?'<span></span>':""))
    +(canDel()&&!r.deleted?'<button class="btn danger" data-a="del" data-id="'+esc(r.id)+'">Delete</button>':"")
    +(canDel()&&r.deleted?'<button class="btn" data-a="restore" data-id="'+esc(r.id)+'">Restore</button>':"")
-   +'</td></tr>';
+   +'</div></td></tr>';
   if(open===r.id){
    h+='<tr class="det"><td colspan="'+cols+'"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
     +(r.fs&&r.fs.length?'<div class="mu">'+r.fs.map((s,i)=>"F"+(i+1)+" "+s+"/20").join("  |  ")+'</div>':'')
@@ -296,7 +312,7 @@ function logs(){
     +escPanel(r)+ghostPanel(r)+reportPanel(r)+comparePanel(r)+draftPanel(r)+'<div class="mu" style="margin-top:4px">PDFs use a short-lived signed link from the Files column.</div></td></tr>';
   }
  });
- return h+"</tbody></table>"+screeningSummary(shown);
+ return h+"</tbody></table></div>"+screeningSummary(shown);
 }
 function delPanel(){
  if(!DEL)return"";
