@@ -1453,6 +1453,27 @@ export const LOG_PAGE_CSS = LOG_CHART_CSS + `
   .log-th-actions,.log-actions-cell{width:24%;min-width:180px;}
   .log-export-btn,.log-page .log-del{font-size:9.5px;padding:4px 5px;}
 }
+.skill-ideas-wrap{overflow-x:auto;}
+.skill-ideas-table{--skill-actions-w:328px;min-width:1088px;}
+.skill-ideas-table th.log-th-actions,.skill-ideas-table td.log-actions-cell{width:var(--skill-actions-w);min-width:var(--skill-actions-w);box-sizing:border-box;padding-left:6px;padding-right:6px;text-align:left;}
+.skill-ideas-table tr.log-tr>td{vertical-align:middle;}
+.skill-row-actions{display:grid;grid-auto-flow:column;grid-auto-columns:100px;gap:8px;align-items:center;justify-content:start;}
+.skill-action-slot{display:block;width:100px;}
+.skill-row-actions .log-export-btn,.log-page .skill-row-actions .log-del{display:inline-flex;align-items:center;justify-content:center;width:100px;height:28px;min-height:28px;padding:0 8px;margin:0;font-size:10px;line-height:1;text-align:center;white-space:nowrap;box-sizing:border-box;}
+.skill-action-slot .log-export-btn:disabled{pointer-events:none;}
+.skill-row-files{grid-template-columns:repeat(3,100px);gap:8px;margin-top:8px;justify-content:start;}
+.skill-row-files .log-export-btn{height:28px;min-height:28px;}
+@media (max-width:700px){
+  .skill-ideas-table,.skill-ideas-table>tbody{display:block;min-width:0;width:100%;}
+  .skill-ideas-table>thead,.skill-ideas-table>thead>tr{display:block;}
+  .skill-ideas-table>thead>tr>th{display:none;}
+  .skill-ideas-table>thead>tr>th:first-child{display:block;width:auto;}
+  .skill-ideas-table tr.log-tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--table-border);}
+  .skill-ideas-table tr.log-tr>td{width:auto;border:0;padding:0;}
+  .skill-ideas-table tr.log-tr>td.log-actions-cell{flex:0 0 100%;width:100%;min-width:0;padding:0;}
+  .skill-row-actions,.skill-row-files{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));max-width:320px;}
+  .skill-action-slot,.skill-row-actions .log-export-btn,.log-page .skill-row-actions .log-del{width:100%;}
+}
 .draft-panel{padding-bottom:22px;box-sizing:border-box;min-width:0;}
 .draft-field{display:block;margin:0 0 8px;}
 .draft-field input{width:100%;box-sizing:border-box;}
