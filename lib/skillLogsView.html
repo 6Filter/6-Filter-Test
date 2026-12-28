@@ -24,12 +24,12 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:10px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 10px}.card b{font-size:20px;display:block}.card span{color:var(--mu);font-size:11px}
 .sec{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:10px}.sec h3{margin:0 0 6px;font-size:13px}
-.draft-locked input{background:#eceae4;color:#5c584e;cursor:default;pointer-events:none}.draft-locked .note{display:block;font-size:11px;color:var(--mu);margin-top:2px}
+.draft-locked{cursor:default}.draft-locked input{background:#eceae4;color:#5c584e;opacity:1;cursor:default;pointer-events:none}.draft-locked .vnote{display:block;font-size:11px;color:var(--mu);margin-top:2px}
 .draft-result{margin:10px 0;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--in)}
-.draft-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}.draft-actions-right{display:flex;align-items:center;gap:12px;margin-left:auto;flex-wrap:wrap}
-.draft-actions .btn{height:32px;min-height:32px;font-size:12px;line-height:1;box-sizing:border-box;padding:0 12px}
-.draft-missing{color:var(--wa);font-size:12px}.draft-error{margin:8px 0 0;color:var(--ng)}
-@media(max-width:600px){.draft-actions,.draft-actions-right{flex-direction:column;align-items:stretch;width:100%;margin-left:0}.draft-actions .btn{width:100%}}
+.draft-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;width:100%}.draft-actions-right{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-left:auto;flex-wrap:wrap;max-width:100%;min-width:0}
+.draft-actions .btn{float:none;position:static;height:32px;min-height:32px;max-width:100%;font-size:12px;line-height:1;box-sizing:border-box;padding:0 12px;white-space:nowrap}.draft-actions .btn:disabled{opacity:.5;cursor:not-allowed}
+.draft-missing{color:var(--wa);font-size:12px;max-width:100%}.draft-error{margin:8px 0 0;color:var(--ng)}
+@media(max-width:600px){.draft-actions,.draft-actions-right{flex-direction:column;flex-wrap:nowrap;align-items:stretch;width:100%;margin-left:0}.draft-actions .btn{width:100%}}
 .hb{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:12px}.hb .l{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb .t{flex:1;display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bd)}.hb .n{width:78px;text-align:right;color:var(--mu)}
 .note{color:var(--mu);font-size:12px;padding:10px 0}
 .menu3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
@@ -182,16 +182,16 @@ function draftPanel(r){
  if(DRAFT.busy&&!DRAFT.j)return '<div class="sec" style="margin-top:8px"><div class="mu">Scoring the draft...</div></div>';
  if(DRAFT.err&&!DRAFT.j)return '<div class="sec" style="margin-top:8px;color:var(--ng)">'+esc(DRAFT.err)+' <button class="btn" id="dclose">Close</button></div>';
  const j=DRAFT.j||{},saved=j.saved||{},res=j.draft&&j.draft.result,inputs=(DRAFT.edits)||(j.draft&&j.draft.inputs)||saved.inputs||{},id=j.identity||{},me=(D&&D.me)||{};
- const locked={ "Your name":id.name||me.name||inputs["Your name"]||"", "Select your team":id.team||me.team||inputs["Select your team"]||"" };
+ const locked={ "Your name":id.name||me.name||"", "Select your team":id.team||me.team||"" };
  let h='<div class="sec" style="margin-top:8px"><h3>Test changes <button class="btn" id="dclose" style="float:right">Close</button></h3>';
  h+='<div>Saved version '+esc(saved.version)+": "+esc(saved.total)+" / "+esc(saved.totalMax)+" · "+esc(saved.verdict)+". Resubmissions used: "+esc(j.resubmissions)+'.</div>';
  if(!res)h+='<div class="mu">The draft is not scored until you test the changes. It is not a resubmission.</div>';
- ["Your name","Select your team"].forEach(field=>{h+='<label class="draft-locked" style="display:block;margin:6px 0">'+esc(field)+'<input value="'+esc(locked[field])+'" readonly tabindex="-1" style="width:100%"><span class="note">Verified by Slack code</span></label>'});
+ ["Your name","Select your team"].forEach(field=>{h+='<label class="draft-locked" style="display:block;margin:6px 0">'+esc(field)+'<input value="'+esc(locked[field])+'" readonly disabled tabindex="-1" style="width:100%"><span class="vnote">Verified by Slack code</span></label>'});
  Object.keys(saved.inputs||{}).forEach(field=>{if(field==="Your name"||field==="Select your team")return;const fixed=(j.fixedFields||[]).includes(field);const changed=String(inputs[field]||"")!==String((saved.inputs||{})[field]||"");
   h+='<label style="display:block;margin:6px 0'+(changed?";background:#fff4d6":"")+'">'+esc(field)+(fixed?" (fixed)":changed?" (changed)":"")+'<input data-df="'+esc(field)+'" value="'+esc(inputs[field]||"")+'"'+(fixed?" disabled":"")+' style="width:100%"></label>';
   if(changed&&j.draft)h+='<input data-dn="'+esc(field)+'" placeholder="Reason for this change" value="'+esc((DRAFT.notes||{})[field]||"")+'" style="width:100%">'});
- if(res)h+='<div class="draft-result" data-draft-score><b>Draft result</b><div>Draft: '+esc(res.total)+" / "+esc(res.totalMax)+" · "+esc(res.verdict)+". Calculator "+esc(res.calculator&&res.calculator.fingerprint)+'.</div><div>'+(res.filterScores||[]).map((s,i)=>"F"+(i+1)+" "+s+"/20").join(" · ")+'</div></div>';
- h+='<div class="draft-actions"><button class="btn" id="ddiscard"'+(DRAFT.scoring||DRAFT.saving?" disabled":"")+'>Discard draft</button><div class="draft-actions-right">'+(r.mine?'<button class="btn" id="dsubmit"'+(DRAFT.scoring||DRAFT.saving?" disabled":"")+'>Save as resubmission</button>':"")+'<button class="btn p" id="dscore"'+(DRAFT.scoring?" disabled":"")+'>'+(DRAFT.scoring?"Scoring...":"Score draft")+'</button>'+(DRAFT.missing?'<span class="draft-missing">'+esc(DRAFT.missing)+'</span>':"")+'</div></div>';
+ if(res)h+='<div class="draft-result" data-draft-score><b>Draft result</b><div>Draft: '+esc(res.total)+" / "+esc(res.totalMax)+" · "+esc(res.verdict)+". Calculator "+esc(res.calculator&&res.calculator.fingerprint)+'.</div><div>'+esc((res.filterScores||[]).map((s,i)=>"F"+(i+1)+" "+s+"/20").join(" · "))+'</div></div>';
+ h+='<div class="draft-actions"><button class="btn" id="ddiscard"'+(DRAFT.scoring||DRAFT.saving?" disabled":"")+'>Discard draft</button><div class="draft-actions-right">'+(r.mine?'<button class="btn" id="dsubmit"'+(DRAFT.scoring||DRAFT.saving?" disabled":"")+'>Save as resubmission</button>':"")+'<button class="btn p" id="dscore"'+(DRAFT.scoring||DRAFT.saving?" disabled":"")+'>'+(DRAFT.scoring?"Scoring...":"Score draft")+'</button>'+(DRAFT.missing?'<span class="draft-missing">'+esc(DRAFT.missing)+'</span>':"")+'</div></div>';
  if(DRAFT.scoreErr)h+='<div class="draft-error">'+esc(DRAFT.scoreErr)+'</div>';
  return h+"</div>"}
 function reportPanel(r){
@@ -588,16 +588,16 @@ document.addEventListener("click",async e=>{
  if(t.id==="dscore"||t.id==="ddiscard"||t.id==="dsubmit"){
   const edits={},notes={};document.querySelectorAll("[data-df]").forEach(el=>{edits[el.getAttribute("data-df")]=el.value});document.querySelectorAll("[data-dn]").forEach(el=>{notes[el.getAttribute("data-dn")]=el.value});
   const action=t.id==="dscore"?"save":t.id==="ddiscard"?"discard":"submit";
-  const j0=DRAFT.j||{},saved=(j0.saved&&j0.saved.inputs)||{},id=j0.identity||{},me=(D&&D.me)||{};
+  const j0=DRAFT.j||{},saved=(j0.saved&&j0.saved.inputs)||{};
   if(action==="save"){
-   const required=j0.requiredFields||[];
-   const missing=required.filter(field=>{if(!(field in saved)&&field!=="Your name"&&field!=="Select your team")return false;const value=String(field==="Your name"?(id.name||me.name||""):field==="Select your team"?(id.team||me.team||""):(edits[field]||"")).trim();return !value||value==="[NOT PROVIDED]"});
+   const required=j0.requiredFields||[],fixed=j0.fixedFields||[];
+   const missing=required.filter(field=>{if(!(field in saved)||fixed.includes(field))return false;const value=String(edits[field]||"").trim();return !value||value==="[NOT PROVIDED]"});
    if(missing.length){DRAFT={...DRAFT,edits,notes,missing:missing.length===1?"Fill in the required field: "+missing[0]+".":"Fill in the required fields: "+missing.join(", ")+".",scoreErr:""};return render()}
    if(!TOKEN){DRAFT={...DRAFT,edits,notes,missing:"",scoreErr:"Verify your work email with a Slack code first."};return render()}
   }
   DRAFT={...DRAFT,edits,notes,missing:"",scoreErr:"",scoring:action==="save",saving:action!=="save"};render();
   try{const r=await callTool("idea_draft",{identityToken:TOKEN,ideaId:DRAFT.id,action,inputValues:edits,changeNotes:notes});if(r.isError){DRAFT={id:DRAFT.id,j:DRAFT.j,edits,notes,scoreErr:toolErr(r)};return render()}
-   const j=toolJson(r);if(!j){DRAFT={id:DRAFT.id,j:DRAFT.j,edits,notes,scoreErr:toolText(r)||"Could not score the draft."};return render()}
+   const j=toolJson(r)||(r&&r.structuredContent)||null;if(!j||j.error||(action==="save"&&!(j.draft&&j.draft.result))){DRAFT={id:DRAFT.id,j:DRAFT.j,edits,notes,scoreErr:(j&&j.error)||(!j&&toolText(r))||"Could not score the draft."};return render()}
    if(action==="submit"){DRAFT=null;return goView("logs")}
    DRAFT={id:DRAFT.id,j,edits:action==="discard"?((j.saved&&j.saved.inputs)||{}):((j.draft&&j.draft.inputs)||edits),notes:{}};return render()}
   catch(e){DRAFT={id:DRAFT.id,j:DRAFT.j,edits,notes,scoreErr:String(e&&e.message||e)};return render()}}

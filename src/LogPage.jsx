@@ -1453,20 +1453,21 @@ export const LOG_PAGE_CSS = LOG_CHART_CSS + `
   .log-th-actions,.log-actions-cell{width:24%;min-width:180px;}
   .log-export-btn,.log-page .log-del{font-size:9.5px;padding:4px 5px;}
 }
-.draft-panel{padding-bottom:22px;}
+.draft-panel{padding-bottom:22px;box-sizing:border-box;min-width:0;}
 .draft-field{display:block;margin:0 0 8px;}
 .draft-field input{width:100%;box-sizing:border-box;}
-.draft-locked input{background:#eceae4;color:#5c584e;cursor:default;pointer-events:none;}
+.draft-locked{cursor:default;}
+.draft-locked input{background:#eceae4;color:#5c584e;opacity:1;cursor:default;pointer-events:none;}
 .draft-locked small{display:block;margin-top:2px;font-size:11px;color:var(--ink-muted);}
 .draft-result{margin:12px 0;padding:12px;border:1px solid var(--card-border);border-radius:12px;background:#fff;}
 .draft-result p{margin:6px 0 0;}
-.draft-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;}
-.draft-actions-right{display:flex;align-items:center;gap:12px;margin-left:auto;}
-.draft-actions .log-btn{height:36px;min-height:36px;font-size:13px;line-height:1;box-sizing:border-box;justify-content:center;}
-.draft-missing{margin:8px 0 0;color:#8a4b1f;}
+.draft-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;width:100%;box-sizing:border-box;}
+.draft-actions-right{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;margin-left:auto;max-width:100%;min-width:0;}
+.draft-actions .log-btn{float:none;position:static;height:36px;min-height:36px;max-width:100%;font-size:13px;line-height:1;box-sizing:border-box;justify-content:center;white-space:nowrap;}
+.draft-missing{color:#8a4b1f;font-size:13px;max-width:100%;}
 .draft-error{margin:8px 0 0;color:#b3261e;}
 @media (max-width:600px){
-  .draft-actions,.draft-actions-right{flex-direction:column;align-items:stretch;width:100%;margin-left:0;}
+  .draft-actions,.draft-actions-right{flex-direction:column;flex-wrap:nowrap;align-items:stretch;width:100%;margin-left:0;}
   .draft-actions .log-btn{width:100%;}
 }
 @media (max-width:860px){

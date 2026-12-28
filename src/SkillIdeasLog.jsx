@@ -91,17 +91,13 @@ export default function SkillIdeasLog({ currentUser = null }) {
   const [trendDivision, setTrendDivision] = useState("");
   const [trendPeriod, setTrendPeriod] = useState("monthly");
   const [trendYear, setTrendYear] = useState(trendYearNow);
-  const draftIdentityToken = () => {
-    try { return String(sessionStorage.getItem("sfIdentityToken") || "").trim(); } catch { return ""; }
-  };
+  // The website's signed-in identity is the Slack-verified session cookie sent with credentials.
   const draftCall = async (action, extra = {}) => {
-    const identityToken = draftIdentityToken();
     const res = await fetch("/api/skill-ideas", {
       method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: `draft_${action}`,
         ideaId: draft?.ideaId || ideaPage?.ideaId,
-        ...(identityToken ? { identityToken } : {}),
         ...extra,
       }),
     });
@@ -114,10 +110,9 @@ export default function SkillIdeasLog({ currentUser = null }) {
     try {
       setDraftError("");
       setDraftMissing("");
-      const identityToken = draftIdentityToken();
       const res = await fetch("/api/skill-ideas", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "draft_get", ideaId, ...(identityToken ? { identityToken } : {}) }),
+        body: JSON.stringify({ action: "draft_get", ideaId }),
       });
       let j = {};
       try { j = await res.json(); } catch { throw new Error("Could not open the draft."); }
@@ -130,15 +125,15 @@ export default function SkillIdeasLog({ currentUser = null }) {
     }
   };
   const lockedDraftValue = (field) => {
-    if (field === "Your name") return draft?.identity?.name || currentUser?.name || draftEdits[field] || "";
-    if (field === "Select your team") return draft?.identity?.team || currentUser?.team || draftEdits[field] || "";
+    if (field === "Your name") return draft?.identity?.name || currentUser?.name || "";
+    if (field === "Select your team") return draft?.identity?.team || currentUser?.team || "";
     return draftEdits[field] ?? "";
   };
   const missingDraftFields = () => {
     const required = draft?.requiredFields || [];
     const saved = draft?.saved?.inputs || {};
     return required.filter((field) => {
-      if (!(field in saved) && field !== "Your name" && field !== "Select your team") return false;
+      if (!(field in saved) || (draft?.fixedFields || []).includes(field)) return false;
       const value = String(lockedDraftValue(field) ?? "").trim();
       return !value || value === "[NOT PROVIDED]";
     });
@@ -154,9 +149,10 @@ export default function SkillIdeasLog({ currentUser = null }) {
     setDraftBusy("score");
     try {
       const inputValues = { ...draftEdits };
-      if (draft?.identity?.name) inputValues["Your name"] = draft.identity.name;
-      if (draft?.identity?.team) inputValues["Select your team"] = draft.identity.team;
+      delete inputValues["Your name"];
+      delete inputValues["Select your team"];
       const j = await draftCall("save", { inputValues });
+      if (!j.draft?.result) throw new Error(j.error || "Could not score the draft.");
       setDraft(j);
       setDraftEdits(j.draft?.inputs || draftEdits);
     } catch (e) {
@@ -743,7 +739,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
           {["Your name", "Select your team"].map((field) => (
             <label key={field} className="draft-field draft-locked">
               <span>{field}</span>
-              <input value={lockedDraftValue(field)} readOnly tabIndex={-1} />
+              <input value={lockedDraftValue(field)} readOnly disabled tabIndex={-1} />
               <small>Verified by Slack code</small>
             </label>
           ))}
@@ -802,7 +798,7 @@ export default function SkillIdeasLog({ currentUser = null }) {
                 } catch (e) { setDraftError(e.message); }
                 finally { setDraftBusy(""); }
               }}>Save as resubmission</button>
-              <button type="button" className="log-btn" data-testid="score-draft" disabled={draftBusy === "score"} onClick={scoreDraft}>
+              <button type="button" className="log-btn" data-testid="score-draft" disabled={Boolean(draftBusy)} onClick={scoreDraft}>
                 {draftBusy === "score" ? "Scoring..." : "Score draft"}
               </button>
               {draftMissing ? <span className="draft-missing" data-testid="draft-missing">{draftMissing}</span> : null}
