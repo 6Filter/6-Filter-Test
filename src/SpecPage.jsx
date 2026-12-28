@@ -220,11 +220,13 @@ export default function SpecPage({ onEnterProposition, onOpenLogs, onOpenStats, 
 const SPEC_CSS = `
 .spec-page{background:#170C25;color:#F3EAF8;margin:0 -28px -48px;min-height:calc(100vh - 88px);}
 .screen-spec .spec-page{margin:0;}
-.home-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:20px 32px;background:#170C25;}
-.home-card{display:flex;flex-direction:column;gap:6px;min-height:112px;padding:16px;text-align:left;border:1px solid #4a3563;border-radius:12px;background:#221433;color:#F3EAF8;font:inherit;cursor:pointer;}
-.home-card:hover,.home-card:focus-visible{border-color:#c9a2ff;}
-.home-card b{font-size:16px;}
-.home-card span{font-size:13px;line-height:1.4;color:#cbbad9;}
+.home-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;padding:24px 32px 28px;background:#F3EEE4;}
+.home-card{display:flex;flex-direction:column;gap:6px;min-height:112px;padding:16px;text-align:left;border:0;border-radius:4px;background:#FFFFFF;color:#2F2A24;font:inherit;cursor:pointer;box-shadow:0 2px 0 #E6E0D4,0 5px 0 #FFFFFF,0 9px 0 #E6E0D4,0 24px 30px -12px rgba(60,50,30,0.45);}
+.home-card:hover,.home-card:focus-visible{outline:2px solid #5E5548;outline-offset:2px;}
+.home-card b{font-size:16px;color:#2F2A24;}
+.home-card span{font-size:13px;line-height:1.4;color:#5E5548;}
+.home-card[data-testid="home-submit"]{background:#2F2A24;color:#F3EEE4;}
+.home-card[data-testid="home-submit"] b,.home-card[data-testid="home-submit"] span{color:#F3EEE4;}
 @media (max-width:900px){.home-menu{grid-template-columns:repeat(2,minmax(0,1fr));padding:16px;}}
 @media (max-width:520px){.home-menu{grid-template-columns:1fr;}}
 .spec-cta-banner{

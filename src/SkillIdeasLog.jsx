@@ -73,8 +73,11 @@ function FeatureGroup({ title, children }) {
 function FeatureButton({ label, why = "", danger = false, ...rest }) {
   return (
     <button type="button" className={`feat-btn${danger ? " feat-btn-danger" : ""}`} disabled={Boolean(why)} title={why || undefined} {...rest}>
-      <span>{label}</span>
-      {why ? <small>{why}</small> : null}
+      <i className="feat-icon" aria-hidden="true" />
+      <span className="feat-copy">
+        <span>{label}</span>
+        {why ? <small>{why}</small> : null}
+      </span>
     </button>
   );
 }

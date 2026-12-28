@@ -585,7 +585,7 @@ export default function LogPage({
 
   return (
     <main
-      className="log-page"
+      className={`log-page${features ? " log-page-features" : ""}`}
       data-text-scale={textSize}
       style={logZoom === 1 ? undefined : { zoom: logZoom }}
     >
@@ -1481,16 +1481,28 @@ export const LOG_PAGE_CSS = LOG_CHART_CSS + `
 .feat-view{margin-bottom:12px;}
 .feat-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;}
 .feat-picker{display:flex;flex-direction:column;gap:4px;flex:1 1 280px;min-width:0;}
-.feat-picker select{width:100%;padding:8px 10px;border:1px solid var(--card-border);border-radius:8px;background:#fff;color:inherit;font:inherit;}
-.feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;}
-.feat-group{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--card-border);border-radius:12px;background:var(--card-bg);}
-.feat-heading{margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-muted);}
-.feat-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:8px 12px;border:1px solid var(--card-border);border-radius:8px;background:#fff;color:inherit;font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;}
-.feat-btn:hover:not(:disabled){border-color:currentColor;}
-.feat-btn:disabled{opacity:.55;cursor:not-allowed;}
-.feat-btn small{font-size:11px;font-weight:400;color:var(--ink-muted);}
-.feat-btn-danger{color:#b3261e;}
-.feat-section{margin:12px 0;padding:12px;border:1px solid var(--card-border);border-radius:12px;}
-.feat-select-list{max-height:180px;overflow:auto;margin-top:8px;padding:6px 10px;border:1px solid var(--card-border);border-radius:8px;}
-.feat-select-list label{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;cursor:pointer;}
+.feat-picker select{width:100%;padding:8px 10px;border:1px solid var(--card-border);border-radius:8px;background:#fff;color:#2F2A24;font:inherit;}
+.log-page-features{background:#F3EEE4;color:#2F2A24;}
+.log-page-features .log-card{background:transparent;border-color:transparent;box-shadow:none;}
+.log-page-features .log-title,.log-page-features .log-sub,.log-page-features .feat-bar,.log-page-features .feat-section{color:#2F2A24;}
+.log-page-features .log-sub{color:#5E5548;}
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px 16px;padding:8px 4px 18px;}
+.feat-group{display:flex;flex-direction:column;gap:14px;padding:4px 2px 8px;border:0;background:transparent;}
+.feat-heading{margin:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#5E5548;}
+.feat-btn{display:flex;flex-direction:row;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:4px;background:#FFFFFF;color:#2F2A24;font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;box-shadow:0 2px 0 #E6E0D4,0 4px 0 #FFFFFF,0 6px 0 #E6E0D4,0 22px 30px -10px rgba(60,50,30,0.4);transform:perspective(1000px) rotateX(4deg) rotateZ(-0.6deg);transform-origin:center center;}
+.feat-group .feat-btn:nth-of-type(even){transform:perspective(1000px) rotateX(4deg) rotateZ(0.8deg);}
+.feat-btn:hover:not(:disabled){filter:brightness(0.99);}
+.feat-btn:disabled{cursor:not-allowed;color:#2F2A24;}
+.feat-btn small{display:block;font-size:11px;font-weight:400;color:#5E5548;}
+.feat-btn-danger,.feat-btn-danger:disabled{color:#9E1B14;}
+.feat-icon{display:block;width:22px;height:22px;flex:0 0 22px;border-radius:2px;background:#B4482D;}
+.feat-copy{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;}
+.feat-section{margin:12px 0;padding:12px;border:1px solid #E6E0D4;border-radius:4px;background:#FFFFFF;color:#2F2A24;}
+.feat-select-list{max-height:180px;overflow:auto;margin-top:8px;padding:6px 10px;border:1px solid #E6E0D4;border-radius:4px;}
+.feat-select-list label{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;cursor:pointer;color:#2F2A24;}
+@media (max-width:700px){
+  .feat-grid{grid-template-columns:1fr;}
+  .feat-btn,.feat-group .feat-btn:nth-of-type(even){transform:perspective(1000px) rotateX(2deg) rotateZ(-0.6deg);}
+  .feat-group .feat-btn:nth-of-type(even){transform:perspective(1000px) rotateX(2deg) rotateZ(0.8deg);}
+}
 `;

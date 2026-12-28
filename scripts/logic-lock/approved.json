@@ -1041,6 +1041,8 @@
     "src/SpecPage.jsx\thome-${}",
     "src/SpecPage.jsx\tlogs",
     "src/SpecPage.jsx\tstats",
-    "src/SpecPage.jsx\tsubmit"
+    "src/SpecPage.jsx\tsubmit",
+    "src/LogPage.jsx\tlog-page${}",
+    "src/LogPage.jsx\tlog-page-features"
   ]
 }
