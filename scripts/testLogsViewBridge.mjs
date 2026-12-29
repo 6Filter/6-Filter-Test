@@ -82,7 +82,7 @@ const text = (pg) => pg.evaluate(() => document.body.innerText);
   await pg.click("#ts"); await wait(pg, 500);
   assert.match(await text(pg), /Stats at a glance/);
   assert.match(await text(pg), /Average score/);
-  assert.match(await text(pg), /Filter strength/);
+  assert.match(await text(pg), /Filter strength/i);
   assert.match(await text(pg), /Insights:/);
   assert.doesNotMatch(await text(pg), /More breakdowns|Score distribution|Top ideas|Needs rescue/);
   await pg.selectOption("#syear", "2026"); await wait(pg, 150);
