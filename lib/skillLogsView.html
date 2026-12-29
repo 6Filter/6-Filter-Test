@@ -170,6 +170,32 @@ body.gallery{background-color:#E9E3D6;background-image:radial-gradient(#D6CDBA 1
 .gal-nav{border:1px solid #e4dfd6;background:#fff;border-radius:12px;padding:12px 8px;font:inherit;font-weight:700;cursor:pointer}
 .gal-nav.on{background:#1c1915;color:#fff;border-color:#1c1915}
 @media(max-width:700px){.gal-grid{grid-template-columns:1fr}.gal-tools{flex-wrap:wrap}.gal-card,.gal-card:nth-child(odd),.gal-card:nth-child(even),.gal-card:hover,.gal-card:focus-within{transform:none}}
+body.stats{background-color:#E9E3D6;background-image:radial-gradient(#D6CDBA 1px,transparent 1px);background-size:20px 20px;color:#1B1B1F}
+body.stats .pill,body.stats select{background:#fff;color:#1B1B1F;border:1px solid #d6cdba}
+body.stats .pill.on{background:#1B1B1F;color:#fff;border-color:#1B1B1F}
+.sp-head{margin:8px 0 16px}
+.sp-eye{margin:0 0 4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#6B5E4B}
+.sp-title{margin:0;font-size:46px;font-weight:800;line-height:1.05;color:#1B1B1F}
+.sp-side{margin-top:6px;font-size:13px;color:#4A4236}
+.sp-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:stretch;margin-bottom:28px}
+.sp-card{background:#fff;border-radius:4px;padding:16px 16px 26px;box-shadow:0 12px 20px -8px rgba(60,40,20,0.35);text-align:center;transition:transform 200ms ease;max-width:100%;box-sizing:border-box}
+.sp-filter .sg-frow .fn{white-space:nowrap}
+.sp-grid>.sp-card:nth-child(odd),.sp-filter,.sp-trends{transform:rotate(-1.6deg)}
+.sp-grid>.sp-card:nth-child(even),.sp-insight{transform:rotate(1.3deg)}
+.sp-grid>.sp-card:nth-child(odd):hover,.sp-grid>.sp-card:nth-child(even):hover,.sp-grid>.sp-card:nth-child(odd):focus-within,.sp-grid>.sp-card:nth-child(even):focus-within,.sp-filter:hover,.sp-insight:hover,.sp-trends:hover,.sp-filter:focus-within,.sp-insight:focus-within,.sp-trends:focus-within{transform:rotate(0)}
+.sp-label{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#6B5E4B;margin:0 0 8px}
+.sp-num{font-size:110px;font-weight:800;line-height:1.05;color:#1B1B1F}
+.sp-num span{font-size:22px;font-weight:700;color:#4A4236;margin-left:4px}
+.sp-num.sp-go{color:#1E8A54}
+.sp-num.sp-wa{color:#B57E10}
+.sp-cap{margin:8px 0 0;font-size:15px;color:#4A4236}
+.sp-wide{grid-column:1/-1;text-align:left;margin-bottom:28px}
+.sp-wide .sp-label{text-align:left}
+.sp-wide .sg-frow{color:#1B1B1F}
+.sp-insight{margin:0;font-size:15px;line-height:1.45;color:#1B1B1F}
+body.stats .sec.sp-card{background:#fff;border:0;color:#1B1B1F}
+body.stats .sec.sp-card h3{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#6B5E4B}
+@media(max-width:700px){.sp-grid{grid-template-columns:1fr}.sp-card,.sp-grid>.sp-card:nth-child(odd),.sp-grid>.sp-card:nth-child(even),.sp-card:hover,.sp-card:focus-within,.sp-wide,.sp-filter,.sp-insight,.sp-trends,.sp-filter:hover,.sp-insight:hover,.sp-trends:hover{transform:none}.sp-filter .sg-frow{grid-template-columns:minmax(0,1fr) minmax(48px,0.8fr) auto;gap:6px}}
 #app .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 /*FORM_CSS*/
 </style></head><body>
@@ -433,7 +459,7 @@ function trendsHtml(all){
  const periods=Object.keys(groups).sort().map(k=>{const list=groups[k],n=list.length,counts=[0,0,0,0,0,0];list.forEach(x=>{counts[bi(x.s)]++});
   const avg=n?Math.round(list.reduce((a,x)=>a+x.s,0)/n*10)/10:0;
   return {key:k,n,avg,low:n>0&&n<5,share:counts.map(c=>n?Math.round(c/n*1000)/10:0)}});
- let h='<div class="sec" data-testid="trends-panel"><h3>Trends</h3><div class="bar">'
+ let h='<div class="sec sp-card sp-wide sp-trends" data-testid="trends-panel"><h3>Trends</h3><div class="bar">'
   +'<select id="tyear">'+years.map(y=>'<option'+(y===year?" selected":"")+' value="'+y+'">'+y+'</option>').join("")+'</select>'
   +'<select id="tperiod"><option value="monthly"'+(TR.period==="monthly"?" selected":"")+'>Monthly</option><option value="quarterly"'+(TR.period==="quarterly"?" selected":"")+'>Quarterly</option></select>'
   +'<select id="tteam"><option value="">All teams</option>'+teams.map(t=>'<option'+(t===TR.team?" selected":"")+' value="'+esc(t)+'">'+esc(t)+'</option>').join("")+'</select>'
@@ -524,26 +550,23 @@ function stats(){
  const hiF=fa.indexOf(Math.max(...fa)),loF=fa.indexOf(Math.min(...fa));
  const avgWhole=Math.round(Number(avgScore)||0);
  let h=filt;
- h+='<div class="sg-head"><div><p class="sg-eye">6 FILTER TEST · STATS · '+esc(today)+' · '+esc(scope)+'</p><h2 class="sg-title">Stats at a glance</h2></div><div class="sg-side">Ideas you may see · '+esc(scope)+'</div></div>';
- h+='<div class="sg-grid"><div class="sg-card"><h3>Average score</h3><div class="sg-gauge-wrap">'+gaugeSvg(avgScore)
-  +'<div class="sg-score"><b>'+avgWhole+'</b><span>/ 100</span></div></div>'
-  +'<div class="sg-hl">Highest '+hi+' · Lowest '+loS+'</div>'
-  +'<div class="sg-count">'+total+' idea'+(total===1?"":"s")+' screened</div>'
-  +'<div class="sg-stack" role="img" aria-label="GO '+go+', WATCH '+watch+', NO-GO '+nogo+'">'
-  +(go?'<i style="background:var(--go);width:'+(go/total*100)+'%"></i>':"")
-  +(watch?'<i style="background:var(--wa);width:'+(watch/total*100)+'%"></i>':"")
-  +(nogo?'<i style="background:var(--ng);width:'+(nogo/total*100)+'%"></i>':"")
-  +'</div><div class="sg-labs"><span class="go">GO '+go+'</span><span class="wa">WATCH '+watch+'</span><span class="ng">NO-GO '+nogo+'</span></div></div>';
- h+='<div class="sg-card"><h3>Filter strength · marker is the critical line at 10</h3>'
+ h+='<div class="sp-head"><p class="sp-eye">6 FILTER TEST · STATS · '+esc(today)+' · '+esc(scope)+'</p><h2 class="sp-title">Stats</h2><p class="sg-title">Stats at a glance</p><div class="sp-side">Ideas you may see · '+esc(scope)+'</div></div>';
+ h+='<div class="sp-grid">';
+ h+='<article class="sp-card"><div class="sp-label">Average score</div><div class="sp-num">'+avgWhole+'<span>/100</span></div><p class="sp-cap">Highest '+hi+' · Lowest '+loS+'</p></article>';
+ h+='<article class="sp-card"><div class="sp-label">Ideas screened</div><div class="sp-num">'+total+'</div><p class="sp-cap">'+total+' idea'+(total===1?"":"s")+' screened</p></article>';
+ h+='<article class="sp-card"><div class="sp-label">GO</div><div class="sp-num sp-go">'+go+'</div></article>';
+ h+='<article class="sp-card"><div class="sp-label">WATCH</div><div class="sp-num sp-wa">'+watch+'</div><p class="sp-cap">NO-GO '+nogo+'</p></article>';
+ h+='</div>';
+ h+='<article class="sp-card sp-wide sp-filter"><div class="sp-label">Filter strength · marker is the critical line at 10</div>'
   +FN_GL.map((nm,i)=>{const v=fa[i]||0,t=fTone(v);return '<div class="sg-frow"><span class="fl" title="'+esc(nm)+'">'+esc(nm)+'</span>'
    +'<span class="sg-ftrack" role="img" aria-label="'+esc(nm)+' average '+fmtF(v)+' of 20"><i class="fill" style="width:'+(Math.max(0,Math.min(20,v))/20*100)+'%;background:var(--'+t+')"></i>'
    +'<span class="mark" style="left:50%"></span></span>'
    +'<span class="fn" style="color:var(--'+t+')">'+fmtF(v)+'/20</span></div>'}).join("")
   +'<div class="sg-tiles"><div class="sg-tile hi"><b>Strongest</b>'+esc(FN_GL[hiF].replace(/^F\d\s+/,"")||FN_GL[hiF])+'</div>'
   +'<div class="sg-tile lo"><b>Weakest</b>'+esc(FN_GL[loF].replace(/^F\d\s+/,"")||FN_GL[loF])+'</div>'
-  +'<div class="sg-tile mid"><b>Clearance rate</b>'+goPct+'% · WATCH rate '+watchPct+'%</div></div></div></div>';
+  +'<div class="sg-tile mid"><b>Clearance rate</b>'+goPct+'% · WATCH rate '+watchPct+'%</div></div></article>';
  const rec=statsRecText(st);
- if(rec)h+='<div class="sg-rec"><b>Insights:</b> '+esc(rec)+'</div>';
+ if(rec)h+='<article class="sp-card sp-wide sp-insight"><div class="sp-label">Insights</div><p class="sp-insight"><b>Insights:</b> '+esc(rec)+'</p></article>';
  h+=trendsHtml(all);
  return h;
 }
@@ -583,6 +606,7 @@ function render(){
  $("who").textContent=D.me.name?(D.me.name+(D.me.team?" - "+D.me.team:"")+(D.me.canSeeAll?" - sees all ideas":"")+(D.me.verified?"":" - not verified by Slack code")):"";
  document.body.classList.toggle("paper",tab==="features");
  document.body.classList.toggle("gallery",tab==="logs");
+ document.body.classList.toggle("stats",tab==="stats");
  $("ttl").textContent=tab==="logs"?"Logs":tab==="features"?"Features":"Stats";
  $("tl").className=tab==="logs"?"on":"";$("ts").className=tab==="stats"?"on":"";$("tf").className=tab==="features"?"on":"";
  const keepId=document.activeElement&&(document.activeElement.id==="q"||document.activeElement.id==="logq")?document.activeElement.id:"";
