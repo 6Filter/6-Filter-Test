@@ -101,12 +101,16 @@ export default function SpecPage({ onEnterProposition, onOpenLogs, onOpenStats, 
             ["logs", "2. Logs", "The ideas you submitted. Team leads see their team, Business Heads their division, with score and verdict.", onOpenLogs],
             ["stats", "3. Stats", "Insights on the ideas, followed by the hierarchy view.", onOpenStats],
             ["features", "4. Features", "Compare, resubmit, share, download and manage your ideas.", onOpenFeatures],
-          ].map(([key, title, text, go]) => (
+          ].map(([key, title, text, go]) => {
+            const cut = title.indexOf(" ");
+            return (
             <button key={key} type="button" className="home-card" data-testid={`home-${key}`} onClick={go}>
-              <b>{title}</b>
+              <i className="home-num">{title.slice(0, cut)}</i>
+              <b>{title.slice(cut + 1)}</b>
               <span>{text}</span>
             </button>
-          ))}
+            );
+          })}
         </nav>
       ) : null}
       <div className="spec-cta-banner">
@@ -220,15 +224,19 @@ export default function SpecPage({ onEnterProposition, onOpenLogs, onOpenStats, 
 const SPEC_CSS = `
 .spec-page{background:#170C25;color:#F3EAF8;margin:0 -28px -48px;min-height:calc(100vh - 88px);}
 .screen-spec .spec-page{margin:0;}
-.home-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;padding:24px 32px 28px;background:#F3EEE4;}
-.home-card{display:flex;flex-direction:column;gap:6px;min-height:112px;padding:16px;text-align:left;border:0;border-radius:4px;background:#FFFFFF;color:#2F2A24;font:inherit;cursor:pointer;box-shadow:0 2px 0 #E6E0D4,0 5px 0 #FFFFFF,0 9px 0 #E6E0D4,0 24px 30px -12px rgba(60,50,30,0.45);}
-.home-card:hover,.home-card:focus-visible{outline:2px solid #5E5548;outline-offset:2px;}
-.home-card b{font-size:16px;color:#2F2A24;}
-.home-card span{font-size:13px;line-height:1.4;color:#5E5548;}
-.home-card[data-testid="home-submit"]{background:#2F2A24;color:#F3EEE4;}
-.home-card[data-testid="home-submit"] b,.home-card[data-testid="home-submit"] span{color:#F3EEE4;}
+.home-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;padding:24px 32px 28px;background-color:#FFFDF6;background-image:radial-gradient(#D9D2C3 1px,transparent 1px);background-size:22px 22px;}
+.home-card{position:relative;display:flex;flex-direction:column;gap:6px;min-height:112px;padding:16px;text-align:left;border:0;border-radius:22px 26px 18px 24px;background:#FFFFFF;color:#2A2A2A;font:inherit;cursor:pointer;box-shadow:none;}
+.home-card:before{content:"";position:absolute;inset:0;border:3px solid #2A2A2A;border-radius:22px 26px 18px 24px;filter:url(#doodle-wobble);pointer-events:none;}
+.home-card:hover,.home-card:focus-visible{outline:2px solid #2A2A2A;outline-offset:2px;}
+.home-num{font:700 14px Inter,sans-serif;font-style:normal;opacity:.7;color:#2A2A2A;}
+.home-card b{font:700 44px/1 Caveat,cursive;color:#2A2A2A;}
+.home-card span{font:15px/1.5 Inter,sans-serif;color:#555;}
+.home-card[data-testid="home-submit"]{background:#FFE66D;color:#2A2A2A;}
+.home-card[data-testid="home-submit"] b,.home-card[data-testid="home-submit"] span,.home-card[data-testid="home-submit"] .home-num{color:#2A2A2A;}
+.home-card:nth-child(2){transform:rotate(-1deg);}
+.home-card:nth-child(3){transform:rotate(1deg);}
 @media (max-width:900px){.home-menu{grid-template-columns:repeat(2,minmax(0,1fr));padding:16px;}}
-@media (max-width:520px){.home-menu{grid-template-columns:1fr;}}
+@media (max-width:700px){.home-menu{grid-template-columns:1fr;}.home-card:nth-child(2){transform:rotate(-0.5deg);}.home-card:nth-child(3){transform:rotate(0.5deg);}.home-card:before{filter:none;}}
 .spec-cta-banner{
   background:linear-gradient(120deg,#3D0A6E 0%,#6A1260 100%);
   padding:28px 32px;
