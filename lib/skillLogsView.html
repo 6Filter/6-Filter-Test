@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>6 Filters Test - logs and stats</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:#fff;--card:#faf8f3;--bd:#d9d2c3;--tx:#222;--mu:#6b6558;--ac:#8a4b1f;--go:#1f7a3d;--wa:#b7791f;--ng:#b3261e;--in:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#1f1d1a;--card:#2a2723;--bd:#4a453d;--tx:#efeae0;--mu:#a79f90;--ac:#e0a070;--go:#5cc27f;--wa:#e0b050;--ng:#ff8a80;--in:#1f1d1a}}
@@ -32,9 +33,22 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 @media(max-width:600px){.draft-actions,.draft-actions-right{flex-direction:column;flex-wrap:nowrap;align-items:stretch;width:100%;margin-left:0}.draft-actions .btn{width:100%}}
 .hb{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:12px}.hb .l{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb .t{flex:1;display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bd)}.hb .n{width:78px;text-align:right;color:var(--mu)}
 .note{color:var(--mu);font-size:12px;padding:10px 0}
-.menu3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:18px;margin-top:10px}
-.mc{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;border:0;background:#FFFFFF;color:#2F2A24;border-radius:4px;padding:14px;font:inherit;cursor:pointer;box-shadow:0 2px 0 #E6E0D4,0 5px 0 #FFFFFF,0 9px 0 #E6E0D4,0 24px 30px -12px rgba(60,50,30,0.45)}.mc:hover{outline:2px solid #5E5548;outline-offset:2px}.mc b{display:block;font-size:15px;margin-bottom:4px;color:#2F2A24}.mc span{color:#5E5548;font-size:12px}
-.mc[data-go="submit"]{background:#2F2A24;color:#F3EEE4}.mc[data-go="submit"] b,.mc[data-go="submit"] span{color:#F3EEE4}
+.menu3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:10px}
+.mc{position:relative;display:flex;flex-direction:column;justify-content:flex-start;text-align:left;border:0;background:#FFFFFF;color:#2A2A2A;border-radius:22px 26px 18px 24px;padding:14px;font:inherit;cursor:pointer;box-shadow:none;min-height:112px}
+.mc:hover{outline:2px solid #2A2A2A;outline-offset:2px}
+.mc .num{font:700 14px Inter,sans-serif;opacity:.7;color:#2A2A2A}
+.mc b{display:block;font:700 44px/1 Caveat,cursive;margin:2px 0 6px;color:#2A2A2A}
+.mc span{color:#555;font:15px/1.5 Inter,sans-serif}
+.mc[data-go="submit"]{background:#FFE66D;color:#2A2A2A}
+.mc[data-go="submit"] b,.mc[data-go="submit"] span,.mc[data-go="submit"] .num{color:#2A2A2A}
+.menu3 .mc:nth-child(2){transform:rotate(-1deg)}
+.menu3 .mc:nth-child(3){transform:rotate(1deg)}
+.mc:before{content:"";position:absolute;inset:-3px;border:3px solid #2A2A2A;border-radius:22px 26px 18px 24px;filter:url(#doodle-wobble);pointer-events:none}
+body.doodle{background-color:#FFFDF6;background-image:radial-gradient(#D9D2C3 1px,transparent 1px);background-size:22px 22px;color:#2A2A2A;font-family:Inter,sans-serif}
+body.doodle h1{font:700 60px/1 Caveat,cursive;color:#E4572E}
+body.doodle .doodle-verified{background:#FFFFFF;border:3px solid #2A2A2A;border-radius:22px 18px 24px 16px;padding:18px 22px;color:#2A2A2A;font:15px Inter,sans-serif}
+body.doodle .doodle-verified b{font-weight:700}
+body.doodle .doodle-verified .mu{color:#2A2A2A;font:15px Inter,sans-serif}
 body.paper{background:#F3EEE4;color:#2F2A24}
 body.paper .sub,body.paper .mu,body.paper h1{color:#2F2A24}
 body.paper .sub{color:#5E5548}
@@ -121,7 +135,7 @@ td.files{white-space:nowrap}
 .ficon{display:block;width:22px;height:22px;flex:0 0 22px;border-radius:2px;background:#B4482D}
 .fcopy{display:flex;flex-direction:column;gap:2px;min-width:0}
 body.paper .sec{background:#FFFFFF;border-color:#E6E0D4;color:#2F2A24}
-@media(max-width:700px){.fgrid{grid-template-columns:1fr}.fbtn,.fgrp .fbtn:nth-of-type(even){transform:perspective(1000px) rotateX(2deg) rotateZ(-0.6deg)}.fgrp .fbtn:nth-of-type(even){transform:perspective(1000px) rotateX(2deg) rotateZ(0.8deg)}.menu3{grid-template-columns:1fr}}
+@media(max-width:700px){.fgrid{grid-template-columns:1fr}.fbtn,.fgrp .fbtn:nth-of-type(even){transform:perspective(1000px) rotateX(2deg) rotateZ(-0.6deg)}.fgrp .fbtn:nth-of-type(even){transform:perspective(1000px) rotateX(2deg) rotateZ(0.8deg)}.menu3{grid-template-columns:1fr}.menu3 .mc:nth-child(2){transform:rotate(-0.5deg)}.menu3 .mc:nth-child(3){transform:rotate(0.5deg)}.mc:before{filter:none}}
 .fsel{max-height:160px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:4px 8px}.fsel label{display:flex;gap:6px;align-items:center;padding:2px 0}
 body.gallery{background:#F5F3F0;color:#222}
 .gal-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;flex-wrap:wrap;margin:4px 0 16px}
@@ -158,6 +172,7 @@ body.gallery{background:#F5F3F0;color:#222}
 </style></head><body>
 <div class="top"><div><h1>6 Filters Test: <span id="ttl">Logs</span></h1><div class="sub" id="who">Loading...</div></div>
 <div class="tabs" id="tabs"><button id="tm">Menu</button> <button id="tl" class="on">Logs</button> <button id="ts">Stats</button> <button id="tf">Features</button></div></div>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="doodle-wobble"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></svg>
 <div id="tip"></div>
 <div id="bn"></div>
 <div id="app"><div class="note">Loading your ideas...</div></div>
@@ -538,14 +553,14 @@ function verifyHtml(){
 }
 function menuHtml(){
  const m=D.me;
- if(D.needsTeam)return '<div class="sec"><b>Verified</b> <span class="mu">'+esc([m.name,m.email].filter(Boolean).join(" - "))+'</span></div>'
+ if(D.needsTeam)return '<div class="sec doodle-verified"><b>Verified</b> <span class="mu">'+esc([m.name,m.email].filter(Boolean).join(" - "))+'</span></div>'
   +'<div class="sec"><h3>Select your team</h3><p class="mu" style="margin:0 0 8px">We do not have your team on record. Pick it once from the list; it is remembered, and it decides where your ideas show up for your team lead and Business Head.</p>'
   +'<div class="bar"><select id="tm2" class="q"><option value="">- select your team -</option>'+(D.teams||[]).map(t=>'<option value="'+esc(t.team)+'">'+esc(t.team)+(t.businessHead?" - Business Head: "+esc(t.businessHead):" - Business Head: not assigned yet")+'</option>').join("")+'</select><button class="btn p" id="tmgo">Confirm team</button></div><div class="mu" id="tmmsg"></div></div>';
- return '<div class="sec"><b>Verified</b> <span class="mu">'+esc([m.name,m.team,m.email,m.role].filter(Boolean).join(" - "))+'</span></div>'
-  +'<div class="menu3"><button class="mc" data-go="submit"><b>1. Submit an idea</b><span>Start with the input form. Claude researches it and scores it against the 6 Filters.</span></button>'
-  +'<button class="mc" data-go="logs"><b>2. Logs</b><span>The ideas you submitted. Team leads see their team, Business Heads their division, with score and verdict.</span></button>'
-  +'<button class="mc" data-go="stats"><b>3. Stats</b><span>Insights on the ideas, followed by the hierarchy view.</span></button>'
-  +'<button class="mc" data-go="features"><b>4. Features</b><span>Compare, resubmit, share, download and manage your ideas.</span></button></div>';
+ return '<div class="sec doodle-verified"><b>Verified</b> <span class="mu">'+esc([m.name,m.team,m.email,m.role].filter(Boolean).join(" - "))+'</span></div>'
+  +'<div class="menu3"><button class="mc" data-go="submit"><i class="num">1.</i><b>Submit an idea</b><span>Start with the input form. Claude researches it and scores it against the 6 Filters.</span></button>'
+  +'<button class="mc" data-go="logs"><i class="num">2.</i><b>Logs</b><span>The ideas you submitted. Team leads see their team, Business Heads their division, with score and verdict.</span></button>'
+  +'<button class="mc" data-go="stats"><i class="num">3.</i><b>Stats</b><span>Insights on the ideas, followed by the hierarchy view.</span></button>'
+  +'<button class="mc" data-go="features"><i class="num">4.</i><b>Features</b><span>Compare, resubmit, share, download and manage your ideas.</span></button></div>';
 }
 let FORMV=false;
 function showForm(rs){
@@ -559,8 +574,9 @@ function render(){
  if(!D){return}
  if(FORMV)return;
  $("tabs").style.display=(D.view==="logs"||D.view==="stats")?"":"none";
- if(D.view==="verify"){document.body.classList.remove("paper");$("ttl").textContent="Verify your email";$("who").textContent="";$("app").innerHTML=verifyHtml();return size()}
- if(D.view==="menu"){document.body.classList.add("paper");$("ttl").textContent="Menu";$("who").textContent="";$("app").innerHTML=menuHtml();return size()}
+ if(D.view==="verify"){document.body.classList.remove("paper");document.body.classList.remove("doodle");$("ttl").textContent="Verify your email";$("who").textContent="";$("app").innerHTML=verifyHtml();return size()}
+ if(D.view==="menu"){document.body.classList.remove("paper");document.body.classList.add("doodle");$("ttl").textContent="Menu";$("who").textContent="";$("app").innerHTML=menuHtml();return size()}
+ document.body.classList.remove("doodle");
  $("who").textContent=D.me.name?(D.me.name+(D.me.team?" - "+D.me.team:"")+(D.me.canSeeAll?" - sees all ideas":"")+(D.me.verified?"":" - not verified by Slack code")):"";
  document.body.classList.toggle("paper",tab==="features");
  document.body.classList.toggle("gallery",tab==="logs");
