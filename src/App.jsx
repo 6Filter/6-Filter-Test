@@ -1883,6 +1883,10 @@ export default function App() {
       {view === "log" && (
         <LogPage
           features={featuresOpen}
+          onSubmitIdea={() => openNewProposition("spec")}
+          onOpenLogs={openLogTab}
+          onOpenStats={openStatsTab}
+          onOpenFeatures={openFeaturesTab}
           rows={logHistory}
           loading={logLoading}
           error={logError}

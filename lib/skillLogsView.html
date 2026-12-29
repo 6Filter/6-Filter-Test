@@ -123,6 +123,36 @@ td.files{white-space:nowrap}
 body.paper .sec{background:#FFFFFF;border-color:#E6E0D4;color:#2F2A24}
 @media(max-width:700px){.fgrid{grid-template-columns:1fr}.fbtn,.fgrp .fbtn:nth-of-type(even){transform:perspective(1000px) rotateX(2deg) rotateZ(-0.6deg)}.fgrp .fbtn:nth-of-type(even){transform:perspective(1000px) rotateX(2deg) rotateZ(0.8deg)}.menu3{grid-template-columns:1fr}}
 .fsel{max-height:160px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:4px 8px}.fsel label{display:flex;gap:6px;align-items:center;padding:2px 0}
+body.gallery{background:#F5F3F0;color:#222}
+.gal-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;flex-wrap:wrap;margin:4px 0 16px}
+.gal-kicker{margin:0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#6b6558}
+.gal-title{margin:2px 0 0;font-size:50px;font-weight:800;line-height:1;color:#1c1915}
+.gal-tools{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
+.gal-chip{border:1px solid #e4dfd6;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+.gal-chip.on{background:#1c1915;color:#fff;border-color:#1c1915}
+.gal-search{width:200px;max-width:100%;border:1px solid #e4dfd6;border-radius:999px;padding:7px 12px;font:inherit;background:#fff}
+.gal-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.gal-card{background:#fff;border-radius:22px;padding:18px;box-shadow:0 14px 30px -14px rgba(0,0,0,0.25);display:flex;flex-direction:column;gap:12px;min-height:100%}
+.gal-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.gal-name{display:block;font-size:18px;font-weight:700;line-height:1.25}
+.gal-meta{margin-top:4px;font-size:12px;color:#8a8478}
+.gal-score{display:flex;align-items:baseline;justify-content:flex-end;gap:2px;white-space:nowrap}
+.gal-score b{font-size:32px;font-weight:800;line-height:1}
+.gal-score>span:not(.gal-pill){font-size:12px;color:#8a8478}
+.gal-pill{display:inline-block;margin-left:8px;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:700}
+.gal-pill.GO{background:#CDEEDB;color:#14572F}.gal-pill.WATCH{background:#FBE3A6;color:#6B4A00}.gal-pill.NO-GO{background:#F7C7C2;color:#7A1F16}
+.gal-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gal-wrong,.gal-fix{border-radius:14px;padding:10px 12px;min-height:92px}
+.gal-wrong{background:#FBEBE8}.gal-fix{background:#E8F5EE}
+.gal-wrong h3,.gal-fix h3{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.gal-wrong h3{color:#8A2A1E}.gal-fix h3{color:#1E6B42}
+.gal-wrong ul,.gal-fix ul,.gal-wrong p,.gal-fix p{margin:0;padding:0;list-style:none;font-size:13px;line-height:1.35}
+.gal-wrong li,.gal-fix li{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 4px;padding-left:14px;position:relative}
+.gal-wrong li:before,.gal-fix li:before{content:"•";position:absolute;left:0}
+.gal-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+.gal-nav{border:1px solid #e4dfd6;background:#fff;border-radius:12px;padding:12px 8px;font:inherit;font-weight:700;cursor:pointer}
+.gal-nav.on{background:#1c1915;color:#fff;border-color:#1c1915}
+@media(max-width:800px){.gal-grid{grid-template-columns:1fr}.gal-title{font-size:40px}.gal-tools{flex-wrap:wrap}}
 #app .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 /*FORM_CSS*/
 </style></head><body>
@@ -254,33 +284,29 @@ function screeningSummary(rows){
 function shownIdeas(){return base().filter(r=>pill==="ALL"||(pill==="BH"?r.bh==="awaiting_business_head":pill==="RS"?r.rs>0:r.v===pill))}
 const filtersOn=()=>!!(F.q||F.team||F.year||F.month||F.by||F.cat||F.band||F.scope!=="all"||pill!=="ALL");
 const truncNote=()=>D.truncated?'<div class="note">Showing the latest '+D.shown+' of '+D.matching+' ideas. Ask Claude to narrow it by team, month or verdict.</div>':'';
+let LQ="",LPILL="ALL";
+function logShown(){const q=LQ.toLowerCase();return (D.ideas||[]).filter(r=>(LPILL==="ALL"||r.v===LPILL)&&(!q||[r.p,r.team,r.by].join(" ").toLowerCase().includes(q)))}
+function pointList(points){const list=(points||[]).filter(Boolean);return list.length?'<ul>'+list.map(p=>'<li>'+esc(p)+'</li>').join("")+'</ul>':'<p>No points recorded</p>'}
 function logs(){
- const shown=shownIdeas();
- let h=truncNote();
- if(filtersOn())h+='<div class="bar" style="align-items:center"><span class="chip">Filtered'+(F.band?": "+BN[BK.indexOf(F.band)]:"")+' · '+shown.length+' of '+D.ideas.length+'</span><button class="xchip" id="xfilt">Clear filters</button></div>';
- if(SEL.size)h+='<div class="bar" style="align-items:center"><span class="mu">'+SEL.size+' selected</span><button class="btn" data-a="bulk" data-k="input_pdf">Input PDF</button><button class="btn" data-a="bulk" data-k="output_pdf">Output PDF</button><button class="xchip" id="selclr">Clear</button></div>';
- if(!shown.length)return h+'<div class="note">No ideas match.</div>';
- const cols=8;
- h+='<table><thead><tr><th></th><th>Date</th><th>Proposition</th><th class="hide-s">Division</th><th>Score</th><th>Verdict</th><th>Ghost votes</th><th>Actions</th></tr></thead><tbody>';
- shown.forEach(r=>{
-  h+='<tr class="row" data-id="'+esc(r.id)+'">'
-   +'<td><input type="checkbox" class="sel" aria-label="Select '+esc(r.p||"idea")+'" data-id="'+esc(r.id)+'"'+(SEL.has(r.id)?" checked":"")+'></td>'
-   +'<td class="mu">'+dateLab(r.at)+'</td>'
-   +'<td><b>'+esc(r.p||"Untitled idea")+'</b>'+(r.deleted?' <span class="tag NO-GO">Deleted</span>':'')+'<div class="mu">'+esc(r.team)+(r.by?" · "+esc(r.by):"")+'</div></td>'
-   +'<td class="hide-s">'+esc(r.div||r.cat||"")+'</td>'
-   +'<td>'+esc(fmtScore(r.t,r.m))+'</td>'
-   +'<td>'+verdLab(r.v)+'</td>'
-   +'<td class="mu">'+ghostLabel(r.ghost)+'</td>'
-   +'<td class="files"><button class="btn" data-a="view" data-id="'+esc(r.id)+'">Open</button> '+fileCell(r)+'</td></tr>';
-  if(open===r.id){
-   h+='<tr class="det"><td colspan="'+cols+'"><div><b>Biggest gap:</b> '+esc(r.gap||"none recorded")+'</div>'
-    +(r.fs&&r.fs.length?'<div class="mu">'+r.fs.map((s,i)=>"F"+(i+1)+" "+s+"/20").join("  |  ")+'</div>':'')
-    +(r.esc?'<div class="sec" style="margin-top:8px"><b>'+esc(bhText(r))+'</b><div class="mu">Filter: '+esc(r.esc.f||"ALL")+' - '+esc(r.esc.rs||"")+'</div>'+(r.esc.c?'<div style="margin-top:4px">Business Head comment: '+esc(r.esc.c)+'</div>':"")+'</div>':"")
-    +(r.trail&&r.trail.length>1?'<div style="margin-top:4px"><b>'+esc(chText(r))+'</b><div class="mu">'+esc(r.trail.join("  ->  "))+'</div></div>':'')
-    +reportPanel(r)+'<div class="mu" style="margin-top:4px">PDFs use a short-lived signed link.</div></td></tr>';
-  }
- });
- return h+"</tbody></table>";
+ const shown=logShown();
+ let h=truncNote()+'<div class="gal-head"><div><p class="gal-kicker">Ideas you can see</p><h2 class="gal-title">Logs</h2></div>'
+  +'<div class="gal-tools">'+[["ALL","All"],["GO","GO"],["WATCH","WATCH"],["NO-GO","NO-GO"]].map(([k,l])=>'<button class="gal-chip'+(LPILL===k?" on":"")+'" data-lp="'+k+'">'+l+'</button>').join("")
+  +'<input class="gal-search" id="logq" placeholder="Search ideas" value="'+esc(LQ)+'"></div></div>';
+ if(!shown.length)h+='<div class="note">No ideas match.</div>';
+ else{
+  h+='<div class="gal-grid">';
+  shown.forEach(r=>{
+   const pct=r.m?Math.round(r.t/r.m*100):0;
+   h+='<article class="gal-card" data-id="'+esc(r.id)+'"><div class="gal-top"><div><b class="gal-name">'+esc(r.p||"Untitled idea")+'</b><div class="gal-meta">'+esc([r.div,r.team].filter(Boolean).join(" · "))+'</div></div>'
+    +'<div class="gal-score"><b>'+pct+'</b><span>/100</span><span class="gal-pill '+esc(r.v||"")+'">'+esc(r.v||"")+'</span></div></div>'
+    +'<div class="gal-acts"><button class="btn" data-a="view" data-id="'+esc(r.id)+'">Open</button>'+fileCell(r).replace(/ · /g,"")+'</div>'
+    +'<div class="gal-wrong"><h3>What went wrong</h3>'+pointList(r.wrongPoints)+'</div>'
+    +'<div class="gal-fix"><h3>How to improve</h3>'+pointList(r.fixPoints)+'</div>'
+    +(open===r.id?reportPanel(r):"")+'</article>';
+  });
+  h+='</div>';
+ }
+ return h+'<div class="gal-bar"><button class="gal-nav" data-go="submit">Submit an idea</button><button class="gal-nav on" data-go="logs">Logs</button><button class="gal-nav" data-go="stats">Stats</button><button class="gal-nav" data-go="features">Features</button></div>';
 }
 let FEAT="";
 function featIdea(shown){
@@ -537,17 +563,19 @@ function render(){
  if(D.view==="menu"){document.body.classList.add("paper");$("ttl").textContent="Menu";$("who").textContent="";$("app").innerHTML=menuHtml();return size()}
  $("who").textContent=D.me.name?(D.me.name+(D.me.team?" - "+D.me.team:"")+(D.me.canSeeAll?" - sees all ideas":"")+(D.me.verified?"":" - not verified by Slack code")):"";
  document.body.classList.toggle("paper",tab==="features");
+ document.body.classList.toggle("gallery",tab==="logs");
  $("ttl").textContent=tab==="logs"?"Logs":tab==="features"?"Features":"Stats";
  $("tl").className=tab==="logs"?"on":"";$("ts").className=tab==="stats"?"on":"";$("tf").className=tab==="features"?"on":"";
- const keep=document.activeElement&&document.activeElement.id==="q";
+ const keepId=document.activeElement&&(document.activeElement.id==="q"||document.activeElement.id==="logq")?document.activeElement.id:"";
  $("app").innerHTML=tab==="logs"?logs():tab==="features"?features():stats();
- if(keep&&$("q")){const q=$("q");q.focus();q.setSelectionRange(q.value.length,q.value.length)}
+ if(keepId&&$(keepId)){const q=$(keepId);q.focus();q.setSelectionRange(q.value.length,q.value.length)}
  size();
 }
 document.addEventListener("input",e=>{
  if(e.target.id==="esr"&&ESC)ESC.reason=e.target.value;
  if(e.target.id==="ghemails"&&GHOST){GHOST.emails=e.target.value;const b=$("ghgo");if(b)b.textContent="Send ("+ghostCount()+"/10)"}
  if(e.target.id==="q"){F.q=e.target.value;render()}
+ if(e.target.id==="logq"){LQ=e.target.value;render()}
  if(e.target.id==="em")V.email=e.target.value.trim();
  if(e.target.id==="delrs"&&DEL){DEL.reason=e.target.value;DEL.msg="";const b=$("delgo");if(b){const ready=(DEL.reason||"").trim().length>=15&&!DEL.busy;b.disabled=!ready}}
 });
@@ -642,6 +670,7 @@ document.addEventListener("click",async e=>{
  if(t.dataset.go==="stats"){return goView("stats")}
  if(t.id==="tl"){tab="logs";return render()}if(t.id==="ts"){tab="stats";return render()}if(t.id==="tf"){tab="features";return render()}
  if(t.dataset.p){pill=t.dataset.p;return render()}
+ if(t.dataset.lp){LPILL=t.dataset.lp;return render()}
  if(t.dataset.a==="view"){
   open=t.dataset.id;VIEW={id:t.dataset.id,busy:true};render();
   try{const r=await callTool("get_idea",{identityToken:TOKEN,ideaId:t.dataset.id});if(r.isError){VIEW={id:t.dataset.id,err:toolErr(r)};return render()}

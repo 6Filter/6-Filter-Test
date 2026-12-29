@@ -82,7 +82,15 @@ function FeatureButton({ label, why = "", danger = false, ...rest }) {
   );
 }
 
+function galleryPoints(points) {
+  const list = (points || []).filter(Boolean);
+  if (!list.length) return <p>No points recorded</p>;
+  return <ul>{list.map((point) => <li key={point}>{point}</li>)}</ul>;
+}
+
 export default function SkillIdeasLog({ currentUser = null, features = false }) {
+  const [logQuery, setLogQuery] = useState("");
+  const [logVerdict, setLogVerdict] = useState("ALL");
   const [rows, setRows] = useState(null);
   const [canManage, setCanManage] = useState(false);
   const [showDeleted, setShowDeleted] = useState(false);
@@ -295,6 +303,10 @@ export default function SkillIdeasLog({ currentUser = null, features = false }) 
   );
   const monthRows = useMemo(() => (month ? shown : []), [shown, month]);
   const filtered = Boolean(query.trim() || team || person || month || cat || status !== "ALL" || scope !== "all");
+  const gallery = useMemo(() => {
+    const q = logQuery.trim().toLowerCase();
+    return (rows || []).filter((r) => (logVerdict === "ALL" || r.verdict === logVerdict) && (!q || [r.proposition, r.submittedTeam, r.submittedBy].join(" ").toLowerCase().includes(q)));
+  }, [rows, logQuery, logVerdict]);
 
   const run = async (key, fn) => {
     setBusy(key);
@@ -584,16 +596,31 @@ export default function SkillIdeasLog({ currentUser = null, features = false }) 
 
   return (
     <section className="log-card" data-testid="skill-ideas-log" style={{ marginBottom: 16 }}>
+      {features ? (
       <div className="log-card-head">
         <div>
           <p className="mono log-stat-kicker">Screened in Claude (6 Filters skill)</p>
-          <h2 className="log-title">{features ? "Features" : "Skill screenings"}</h2>
+          <h2 className="log-title">Features</h2>
           <p className="log-sub">
             Every idea screened with the Claude skill is saved here automatically, by who submitted it and their team.
             You see your own ideas; team leads see their team; Business Heads see their division. Only the platform admin can delete an idea.
           </p>
         </div>
       </div>
+      ) : (
+      <div className="gal-head">
+        <div>
+          <p className="gal-kicker">Ideas you can see</p>
+          <h2 className="gal-title">Logs</h2>
+        </div>
+        <div className="gal-tools">
+          {[["ALL", "All"], ["GO", "GO"], ["WATCH", "WATCH"], ["NO-GO", "NO-GO"]].map(([id, label]) => (
+            <button key={id} type="button" className={`gal-chip${logVerdict === id ? " on" : ""}`} data-testid={`log-chip-${id}`} onClick={() => setLogVerdict(id)}>{label}</button>
+          ))}
+          <input className="gal-search" data-testid="log-search" value={logQuery} onChange={(e) => setLogQuery(e.target.value)} placeholder="Search ideas" aria-label="Search ideas" />
+        </div>
+      </div>
+      )}
 
       {features ? featuresView : null}
 
@@ -676,7 +703,7 @@ export default function SkillIdeasLog({ currentUser = null, features = false }) 
         </div>
       ) : null}
 
-      {!features && filtered ? (
+      {features && filtered ? (
         <div className="feat-bar" data-testid="skill-filtered">
           <span className="mono log-sort">Filtered · {shown.length} of {(rows || []).length}</span>
           <button type="button" className="log-btn" onClick={clearFilters}>Clear filters</button>
@@ -860,7 +887,7 @@ export default function SkillIdeasLog({ currentUser = null, features = false }) 
       ) : null}
       {error ? <p style={{ color: "#b3261e" }}>{error}</p> : null}
       {rows === null && !error ? <p><Loader2 size={14} className="spin" /> Loading…</p> : null}
-      {rows && !shown.length ? (
+      {features && rows && !shown.length ? (
         <div className="log-empty">{rows.length === 0 ? "No skill-screened ideas yet." : "No rows match this search or filter."}</div>
       ) : null}
       {features ? (
@@ -978,104 +1005,33 @@ export default function SkillIdeasLog({ currentUser = null, features = false }) 
       </div> : null}
         </>
       ) : null}
-      {!features && shown.length ? (
-        <div className="log-table-wrap">
-          <table className="log-table" aria-rowcount={shown.length}>
-            <thead>
-              <tr>
-                <th style={{ width: 36 }}><span className="sr-only">Select</span></th>
-                <th>Status</th><th>Proposition</th><th>Team</th><th>Created by</th>
-                <th title="Manager review">Mgr review</th>
-                <th title="Advisory Ghost Mode votes — never change score or verdict">Ghost votes</th>
-                <th>Filters</th><th>Submitted</th>
-                <th className="log-th-actions">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => {
-                const when = r.recordedAt ? new Date(r.recordedAt) : null;
-                const pct = r.totalMax ? Math.round((r.total / r.totalMax) * 100) : null;
-                const group = groupOf(r);
-                return (
-                  <tr key={r.ideaId} className="log-tr">
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${r.proposition || "idea"}`}
-                        checked={selected.has(r.ideaId)}
-                        onChange={() => toggleSelect(r.ideaId)}
-                      />
-                    </td>
-                    <td>
-                      <div className="log-status-cell">
-                        <span className={`research-badge log-verdict used tone-${r.verdict}`}>{r.verdict}</span>
-                        {r.deleted ? <span className="research-badge log-verdict used tone-NO-GO">Deleted</span> : null}
-                        {pct != null ? <span className="log-score-chip">Score {pct}%</span> : null}
-                        <span className="log-score-chip" data-testid="resubmission-count">
-                          {r.resubmissions > 0 ? `${r.resubmissions} resubmission${r.resubmissions === 1 ? "" : "s"}` : "No resubmission"}
-                        </span>
-                        {r.resubmissions > 0 ? (
-                          <span
-                            className={`research-badge ${r.scoreChange > 0 ? "incomplete" : ""}`}
-                            title={trailText(r)}
-                            data-testid="resubmitted-chip"
-                          >
-                            {changeText(r)}
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="log-open log-prop-cell">
-                        <button type="button" className="log-prop-name" style={{ background: "none", border: 0, padding: 0, cursor: "pointer", textAlign: "left", font: "inherit" }} onClick={() => openIdea(r.ideaId)}>
-                          {r.proposition || "Untitled idea"}
-                        </button>
-                        <span className="log-prop-owner">{r.submittedBy || "—"}</span>
-                        {r.category || group ? <span className="log-prop-group">{r.category && group ? `${r.category} · ${group}` : r.category || group}</span> : null}
-                      </div>
-                    </td>
-                    <td className="mono log-dept-cell">
-                      <span className="log-dept-team">{r.submittedTeam || "—"}</span>
-                      {r.division && r.division !== r.submittedTeam ? <span className="log-dept-division">{r.division}</span> : null}
-                    </td>
-                    <td>
-                      {r.submittedBy || "—"}
-                      {r.identityBasis === "verified" ? <span title="Identity confirmed with a Slack code" style={{ color: "#1f7a3d" }}> ✓ verified</span> : (
-                        <span className="log-sub" title="Name was typed, not confirmed by a Slack code"> (not verified)</span>
-                      )}
-                    </td>
-                    <td><span className="log-mgr-review">{mgrReview(r)}</span></td>
-                    <td>{ghostVotesLabel(r.ghostVotes)}</td>
-                    <td>
-                      <div className="log-filters-cell">
-                        <div className="log-seg" title={(r.filterScores || []).map((s, i) => `F${i + 1}: ${s}/20`).join("  ")}>
-                          {(r.filterScores || []).map((s, i) => <span key={i} className={`log-seg-bit tone-${tone(s)}`} />)}
-                        </div>
-                        <div className="log-stage">{r.total} / {r.totalMax}</div>
-                      </div>
-                    </td>
-                    <td className="mono log-submitted">
-                      <span>{when ? when.toLocaleDateString() : ""}</span>
-                      <span>{when ? when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
-                    </td>
-                    <td className="log-actions-cell">
-                      <div className="skill-row-actions">
-                        <button type="button" className="log-export-btn" data-testid="open-idea-btn" onClick={() => openIdea(r.ideaId)}>
-                          <span>Open</span>
-                        </button>
-                        <a className="log-export-btn" style={{ textDecoration: "none" }} href={dl(r.ideaId, "inputs")} download title="Download the entered inputs as a PDF">
-                          <FileDown size={13} /><span>Input PDF</span>
-                        </a>
-                        <a className="log-export-btn log-export-btn-output" style={{ textDecoration: "none" }} href={dl(r.ideaId, "output")} download title="Download the Go/No-Go output as a PDF">
-                          <FileDown size={13} /><span>Output PDF</span>
-                        </a>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      {!features && rows && !gallery.length ? <div className="log-empty">{rows.length === 0 ? "No skill-screened ideas yet." : "No ideas match."}</div> : null}
+      {!features && gallery.length ? (
+        <div className="gal-grid" data-testid="logs-gallery">
+          {gallery.map((r) => {
+            const pct = r.totalMax ? Math.round((r.total / r.totalMax) * 100) : 0;
+            return (
+              <article key={r.ideaId} className="gal-card" data-testid="log-card">
+                <div className="gal-top">
+                  <div>
+                    <b className="gal-name">{r.proposition || "Untitled idea"}</b>
+                    <div className="gal-meta">{[r.division, r.submittedTeam].filter(Boolean).join(" · ")}</div>
+                  </div>
+                  <div className="gal-score">
+                    <b>{pct}</b><span>/100</span>
+                    <span className={`gal-pill ${r.verdict}`}>{r.verdict}</span>
+                  </div>
+                </div>
+                <div className="skill-row-actions gal-acts">
+                  <button type="button" className="log-export-btn" data-testid="open-idea-btn" onClick={() => openIdea(r.ideaId)}><span>Open</span></button>
+                  <a className="log-export-btn" style={{ textDecoration: "none" }} href={dl(r.ideaId, "inputs")} download title="Download the entered inputs as a PDF"><FileDown size={13} /><span>Input PDF</span></a>
+                  <a className="log-export-btn log-export-btn-output" style={{ textDecoration: "none" }} href={dl(r.ideaId, "output")} download title="Download the Go/No-Go output as a PDF"><FileDown size={13} /><span>Output PDF</span></a>
+                </div>
+                <div className="gal-wrong"><h3>What went wrong</h3>{galleryPoints(r.wrongPoints)}</div>
+                <div className="gal-fix"><h3>How to improve</h3>{galleryPoints(r.fixPoints)}</div>
+              </article>
+            );
+          })}
         </div>
       ) : null}
     </section>
