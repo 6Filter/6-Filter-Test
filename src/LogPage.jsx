@@ -136,6 +136,10 @@ export default function LogPage({
   onSwitchDepartment = null,
   currentUser = null,
   features = false,
+  onSubmitIdea = null,
+  onOpenLogs = null,
+  onOpenStats = null,
+  onOpenFeatures = null,
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("ALL");
@@ -604,6 +608,14 @@ export default function LogPage({
       ) : null}
 
       <SkillIdeasLog currentUser={currentUser} features={features} />
+      {!features && onOpenFeatures ? (
+        <nav className="gal-bar" aria-label="Logs menu" data-testid="logs-bottom-bar">
+          <button type="button" onClick={onSubmitIdea}>Submit an idea</button>
+          <button type="button" className="on" onClick={onOpenLogs}>Logs</button>
+          <button type="button" onClick={onOpenStats}>Stats</button>
+          <button type="button" onClick={onOpenFeatures}>Features</button>
+        </nav>
+      ) : null}
 
       <section className="log-card" hidden={features} style={features ? { display: "none" } : undefined}>
         <div className="log-card-head">
@@ -1500,6 +1512,42 @@ export const LOG_PAGE_CSS = LOG_CHART_CSS + `
 .feat-section{margin:12px 0;padding:12px;border:1px solid #E6E0D4;border-radius:4px;background:#FFFFFF;color:#2F2A24;}
 .feat-select-list{max-height:180px;overflow:auto;margin-top:8px;padding:6px 10px;border:1px solid #E6E0D4;border-radius:4px;}
 .feat-select-list label{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;cursor:pointer;color:#2F2A24;}
+.log-page:not(.log-page-features){background:#F5F3F0;}
+.log-page:not(.log-page-features) [data-testid="skill-ideas-log"]{background:transparent;border:0;box-shadow:none;padding-left:0;padding-right:0;}
+.gal-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;flex-wrap:wrap;margin:4px 0 16px;}
+.gal-kicker{margin:0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#6b6558;}
+.gal-title{margin:2px 0 0;font-size:50px;font-weight:800;line-height:1;color:#1c1915;}
+.gal-tools{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;}
+.gal-chip{border:1px solid #e4dfd6;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer;white-space:nowrap;flex:0 0 auto;}
+.gal-chip.on{background:#1c1915;color:#fff;border-color:#1c1915;}
+.gal-search{width:200px;max-width:100%;border:1px solid #e4dfd6;border-radius:999px;padding:7px 12px;font:inherit;background:#fff;}
+.gal-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.gal-card{background:#fff;border-radius:22px;padding:18px;box-shadow:0 14px 30px -14px rgba(0,0,0,0.25);display:flex;flex-direction:column;gap:12px;}
+.gal-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;}
+.gal-name{display:block;font-size:18px;font-weight:700;line-height:1.25;}
+.gal-meta{margin-top:4px;font-size:12px;color:#8a8478;}
+.gal-score{display:flex;align-items:baseline;justify-content:flex-end;gap:2px;white-space:nowrap;}
+.gal-score b{display:inline;font-size:32px;font-weight:800;line-height:1;}
+.gal-score > span:not(.gal-pill){display:inline;font-size:12px;color:#8a8478;}
+.gal-pill{display:inline-block;margin-left:8px;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:700;}
+.gal-pill.GO{background:#CDEEDB;color:#14572F;}
+.gal-pill.WATCH{background:#FBE3A6;color:#6B4A00;}
+.gal-pill.NO-GO{background:#F7C7C2;color:#7A1F16;}
+.gal-acts.skill-row-actions{display:flex;flex-wrap:wrap;gap:8px;width:auto;}
+.gal-acts .log-export-btn{width:auto;flex:0 0 auto;}
+.gal-wrong,.gal-fix{border-radius:14px;padding:10px 12px;min-height:92px;}
+.gal-wrong{background:#FBEBE8;}
+.gal-fix{background:#E8F5EE;}
+.gal-wrong h3,.gal-fix h3{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;}
+.gal-wrong h3{color:#8A2A1E;}
+.gal-fix h3{color:#1E6B42;}
+.gal-wrong ul,.gal-fix ul,.gal-wrong p,.gal-fix p{margin:0;padding:0;list-style:none;font-size:13px;line-height:1.35;}
+.gal-wrong li,.gal-fix li{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 4px;padding-left:14px;position:relative;}
+.gal-wrong li::before,.gal-fix li::before{content:"•";position:absolute;left:0;}
+.gal-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0;}
+.gal-bar button{border:1px solid #e4dfd6;background:#fff;border-radius:12px;padding:12px 8px;font:inherit;font-weight:700;cursor:pointer;}
+.gal-bar button.on{background:#1c1915;color:#fff;border-color:#1c1915;}
+@media (max-width:800px){.gal-grid{grid-template-columns:1fr;}.gal-title{font-size:40px;}.gal-tools{flex-wrap:wrap;}}
 @media (max-width:700px){
   .feat-grid{grid-template-columns:1fr;}
   .feat-btn,.feat-group .feat-btn:nth-of-type(even){transform:perspective(1000px) rotateX(2deg) rotateZ(-0.6deg);}

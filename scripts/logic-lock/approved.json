@@ -1043,6 +1043,24 @@
     "src/SpecPage.jsx\tstats",
     "src/SpecPage.jsx\tsubmit",
     "src/LogPage.jsx\tlog-page${}",
-    "src/LogPage.jsx\tlog-page-features"
+    "src/LogPage.jsx\tlog-page-features",
+    "src/App.jsx\tspec",
+    "src/LogPage.jsx\tFeatures",
+    "src/LogPage.jsx\tLogs",
+    "src/LogPage.jsx\tLogs menu",
+    "src/LogPage.jsx\tStats",
+    "src/LogPage.jsx\tSubmit an idea",
+    "src/SkillIdeasLog.jsx\t/100",
+    "src/SkillIdeasLog.jsx\tAll",
+    "src/SkillIdeasLog.jsx\tHow to improve",
+    "src/SkillIdeasLog.jsx\tIdeas you can see",
+    "src/SkillIdeasLog.jsx\tLogs",
+    "src/SkillIdeasLog.jsx\tNo ideas match.",
+    "src/SkillIdeasLog.jsx\tNo points recorded",
+    "src/SkillIdeasLog.jsx\tSearch ideas",
+    "src/SkillIdeasLog.jsx\tWhat went wrong",
+    "src/SkillIdeasLog.jsx\tgal-chip${}",
+    "src/SkillIdeasLog.jsx\tgal-pill ${}",
+    "src/SkillIdeasLog.jsx\tlog-chip-${}"
   ]
 }
