@@ -550,7 +550,7 @@ export default function SkillIdeasLog({ currentUser = null, features = false }) 
             )) : <option value="">No ideas match</option>}
           </select>
         </label>
-        {target ? <span className="log-score-chip">{target.total} / {target.totalMax} · {target.verdict}</span> : null}
+        {target ? <span className="log-score-chip" data-verdict={target.verdict}>{target.total} / {target.totalMax} · {target.verdict}</span> : null}
         <span className="log-sub">{selected.size} selected. Downloads use the selected ideas, or this idea when none is selected.</span>
       </div>
       <div className="feat-grid">
@@ -600,7 +600,7 @@ export default function SkillIdeasLog({ currentUser = null, features = false }) 
       <div className="log-card-head">
         <div>
           <p className="mono log-stat-kicker">Screened in Claude (6 Filters skill)</p>
-          <h2 className="log-title">Features</h2>
+          <h2 className="log-title">6 Filters Test: Features</h2>
           <p className="log-sub">
             Every idea screened with the Claude skill is saved here automatically, by who submitted it and their team.
             You see your own ideas; team leads see their team; Business Heads see their division. Only the platform admin can delete an idea.
