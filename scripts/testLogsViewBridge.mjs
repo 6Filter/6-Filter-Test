@@ -99,7 +99,7 @@ const text = (pg) => pg.evaluate(() => document.body.innerText);
   assert.equal(msgs.length, 1, "Submit posts one chat message");
   assert.ok(Array.isArray(msgs[0].content), "chat message uses the list content format");
   assert.match(msgs[0].content[0].text, /^Submit an idea/);
-  assert.match(msgs[0].content[0].text, /identityToken is tok123/);
+  assert.doesNotMatch(msgs[0].content[0].text, /tok123|identityToken/);
   assert.match(msgs[0].content[0].text, /do not ask me to verify again/);
   // escalate an exception to the Business Head, and read a saved report, all inside the page
   await pg.click('[data-go="features"]'); await wait(pg);
@@ -130,7 +130,7 @@ const text = (pg) => pg.evaluate(() => document.body.innerText);
   msgs = await pg.evaluate(() => window.__log.msgs);
   assert.equal(msgs.length, 2, "Resubmit posts a second chat message");
   assert.match(msgs[1].content[0].text, /^Resubmit my idea Idea 0/);
-  assert.match(msgs[1].content[0].text, /identityToken is tok123/);
+  assert.doesNotMatch(msgs[1].content[0].text, /tok123|identityToken/);
   assert.match(msgs[1].content[0].text, /do not ask me to verify again/);
   assert.ok(!errs.length, "no page errors: " + errs.join("|"));
   await b.close();

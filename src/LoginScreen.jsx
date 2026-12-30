@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { SUBMITTER_DEPARTMENTS } from "../lib/propositionFields.js";
+import ZoomControl from "./ZoomControl.jsx";
 
 const SAME_HINT =
   "Open the Slack app on your phone or computer and check Direct Messages for 6 Filter Test. Do not enter this code on slack.com.";
@@ -201,8 +202,12 @@ export default function LoginScreen({ onLogin, onSignedIn, initialUser = null, s
   return (
     <main className="login-screen">
       <style>{LOGIN_CSS}</style>
+      <div className="login-zoom">
+        <ZoomControl />
+      </div>
       <form
-        className="login-card"
+        className="login-card page-zoom"
+        data-page-zoom=""
         onSubmit={(e) => {
           e.preventDefault();
           if (step === "email") requestCode();
@@ -335,10 +340,11 @@ export default function LoginScreen({ onLogin, onSignedIn, initialUser = null, s
 
 const LOGIN_CSS = `
 .login-screen{
-  min-height:100vh;display:grid;place-items:center;padding:24px;
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:12px;
   background:radial-gradient(900px 500px at 20% -10%,#2a1840 0%,#120818 55%);
   font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#f3eaf8;
 }
+.login-zoom{align-self:flex-end;}
 .login-card{
   width:min(420px,100%);background:#1a1024;border:1px solid rgba(243,234,248,.12);
   border-radius:18px;padding:28px 26px 24px;display:flex;flex-direction:column;gap:12px;

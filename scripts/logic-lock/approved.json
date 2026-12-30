@@ -6,6 +6,7 @@
     "lib/appRoutes.js",
     "lib/auth.js",
     "lib/authApi.js",
+    "lib/backupExportApi.js",
     "lib/backupPlan.js",
     "lib/bhReview.js",
     "lib/callAnthropic.js",
@@ -63,7 +64,9 @@
     "server.js",
     "src/SkillIdeasLog.jsx",
     "lib/logsBulkDownload.js",
-    "lib/zipStream.js"
+    "lib/zipStream.js",
+    "lib/platformSession.js",
+    "lib/skillIdentityApi.js"
   ],
   "words": [
     "src/AdminUsersPage.jsx\t${}-${}-${}",
@@ -1061,6 +1064,26 @@
     "src/SkillIdeasLog.jsx\tWhat went wrong",
     "src/SkillIdeasLog.jsx\tgal-chip${}",
     "src/SkillIdeasLog.jsx\tgal-pill ${}",
-    "src/SkillIdeasLog.jsx\tlog-chip-${}"
+    "src/SkillIdeasLog.jsx\tlog-chip-${}",
+    "src/SkillIdeasLog.jsx\t6 Filters Test: Features",
+    "src/ZoomControl.jsx\t%",
+    "src/ZoomControl.jsx\t+",
+    "src/ZoomControl.jsx\t-",
+    "src/ZoomControl.jsx\t6ft-zoom",
+    "src/ZoomControl.jsx\t=",
+    "src/ZoomControl.jsx\tReset",
+    "src/ZoomControl.jsx\tReset zoom",
+    "src/ZoomControl.jsx\tZoom",
+    "src/ZoomControl.jsx\tZoom in",
+    "src/ZoomControl.jsx\tZoom out",
+    "src/ZoomControl.jsx\t_",
+    "src/ZoomControl.jsx\tbutton",
+    "src/ZoomControl.jsx\tgroup",
+    "src/ZoomControl.jsx\tinput",
+    "src/ZoomControl.jsx\tkeydown",
+    "src/ZoomControl.jsx\tpolite",
+    "src/ZoomControl.jsx\tselect",
+    "src/ZoomControl.jsx\ttextarea",
+    "src/ZoomControl.jsx\t−"
   ]
 }

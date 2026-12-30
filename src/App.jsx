@@ -21,6 +21,7 @@ import StatsPage, { STATS_PAGE_CSS } from "./StatsPage.jsx";
 import DivisionSettings from "./DivisionSettings.jsx";
 import AdminUsersPage from "./AdminUsersPage.jsx";
 import LoginScreen from "./LoginScreen.jsx";
+import ZoomControl from "./ZoomControl.jsx";
 import TeamUnlockScreen from "./TeamUnlockScreen.jsx";
 import { processTimerCopy } from "../lib/processTimer.js";
 import { listTechShiftDimensions } from "../lib/techShiftRisk.js";
@@ -1607,7 +1608,10 @@ export default function App() {
   if (sessionLoading || !teamGateReady) {
     return (
       <div className="primus screen-spec" style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "#F3EAF8" }}>
-        <Loader2 size={22} className="spin" />
+        <ZoomControl />
+        <div className="page-zoom" data-page-zoom="">
+          <Loader2 size={22} className="spin" />
+        </div>
       </div>
     );
   }
@@ -1635,7 +1639,8 @@ export default function App() {
     return (
       <div className="primus screen-spec" style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "#F3EAF8", padding: 24 }}>
         <style>{CSS}</style>
-        <div style={{ maxWidth: 420, textAlign: "center" }}>
+        <ZoomControl />
+        <div className="page-zoom" data-page-zoom="" style={{ maxWidth: 420, textAlign: "center" }}>
           <h1 style={{ fontSize: "1.4rem", marginBottom: 8 }}>Idea not found</h1>
           <p style={{ opacity: 0.85, marginBottom: 20 }}>
             This link does not match an idea you can open, or the idea no longer exists.
@@ -1660,7 +1665,10 @@ export default function App() {
       <div className={`primus screen-log`}>
         <style>{CSS}</style>
         <style>{LOG_PAGE_CSS}</style>
-        <TeamUnlockScreen onUnlock={setTeamSession} />
+        <ZoomControl />
+        <div className="page-zoom" data-page-zoom="">
+          <TeamUnlockScreen onUnlock={setTeamSession} />
+        </div>
       </div>
     );
   }
@@ -1761,7 +1769,10 @@ export default function App() {
           </button>
         </div>
         ) : null}
+        <ZoomControl />
       </header>
+
+      <div className="page-zoom" data-page-zoom="">
 
       {backLabel && (
         <div className="page-back-bar">
@@ -2001,6 +2012,7 @@ export default function App() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
