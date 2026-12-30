@@ -5,9 +5,14 @@ import { Readable } from "node:stream";
 const url = process.env.TEST_DATABASE_URL || "";
 if (!/@(127\.0\.0\.1|localhost)[:/]/.test(url)) {
   console.log("SKIP testSessionOnce — set a local TEST_DATABASE_URL");
-  process.exit(0);
+  process.exit(process.env.REQUIRE_POSTGRES_TESTS === "1" ? 1 : 0);
 }
-process.env.DATABASE_URL = url;
+delete process.env.DATABASE_URL;
+delete process.env.POSTGRES_URL;
+const { openSuiteDatabase } = await import("./pgSuiteDb.mjs");
+const suite = await openSuiteDatabase(url);
+process.env.DATABASE_URL = suite.url;
+process.env.PRIMUS_SCHEMA = suite.name;
 process.env.REQUIRE_AUTH = "true";
 process.env.SESSION_SECRET ||= "test-secret-test-secret-test-secret";
 process.env.SESSION_HOURS = "12";
@@ -172,4 +177,5 @@ await assert.rejects(() => callSkillTool(shared, "list_my_ideas", { identityToke
 await query(`UPDATE sf_identity_session SET verified_at = NOW() - INTERVAL '13 hours', expires_at = NOW() - INTERVAL '1 hour', created_at = NOW() - INTERVAL '13 hours' WHERE token_hash = $1`, [hash]).catch(() => {});
 
 console.log("testSessionOnce: PASS");
+await suite.drop();
 process.exit(0);
