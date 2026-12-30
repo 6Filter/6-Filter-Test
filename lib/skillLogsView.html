@@ -8,6 +8,14 @@
 *{box-sizing:border-box}body{margin:0;padding:8px;background:transparent;color:var(--tx);font:13px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
 h1{font-size:15px;margin:0}.sub{color:var(--mu);font-size:12px;margin:2px 0 8px}
 .top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
+.zoom-control{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}
+.zoom-btn{width:36px;height:36px;border-radius:10px;background:#FFFDF8;border:1px solid #D7CFBF;color:#2A2722;font:700 20px/1 system-ui,sans-serif;cursor:pointer;padding:0}
+.zoom-btn:hover:not(:disabled){background:#F3EEE3}
+.zoom-btn:disabled{opacity:.4;cursor:not-allowed}
+.zoom-btn:focus-visible,.zoom-reset:focus-visible{outline:2px solid #2A2722;outline-offset:2px}
+.zoom-readout{min-width:48px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;color:#7A6A52}
+.zoom-reset{border:0;background:transparent;color:#2A2722;font:600 12px/1 system-ui,sans-serif;cursor:pointer;padding:4px 2px}
+@media(max-width:700px){.top .zoom-control{order:4;width:100%;margin-top:4px}}
 .tabs button,.pill,.btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:5px 12px;font:inherit;cursor:pointer}
 .tabs button.on,.pill.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
 .bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
@@ -210,11 +218,12 @@ body.stats .sec.sp-card h3{font-size:12px;letter-spacing:.14em;text-transform:up
 /*FORM_CSS*/
 </style></head><body>
 <div class="top"><div><h1>6 Filters Test: <span id="ttl">Logs</span></h1><div class="sub" id="who">Loading...</div></div>
-<div class="tabs" id="tabs"><button id="tm">Menu</button> <button id="tl" class="on">Logs</button> <button id="ts">Stats</button> <button id="tf">Features</button></div></div>
+<div class="tabs" id="tabs"><button id="tm">Menu</button> <button id="tl" class="on">Logs</button> <button id="ts">Stats</button> <button id="tf">Features</button> <button id="tlogout" hidden>Log out</button></div>
+<div class="zoom-control" role="group" aria-label="Zoom" id="zoomctl"><button type="button" class="zoom-btn" id="zout" aria-label="Zoom out">−</button><span class="zoom-readout" id="zval" aria-live="polite">100%</span><button type="button" class="zoom-btn" id="zin" aria-label="Zoom in">+</button><button type="button" class="zoom-reset" id="zreset" aria-label="Reset zoom" hidden>Reset</button></div></div>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="doodle-wobble"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></svg>
 <div id="tip"></div>
 <div id="bn"></div>
-<div id="app"><div class="note">Loading your ideas...</div></div>
+<div id="app" data-page-zoom=""><div class="note">Loading your ideas...</div></div>
 <script>
 /*FORM_JS*/
 let D=null,tab="logs",pill="ALL",open=null;const F={q:"",team:"",year:"",month:"",by:"",cat:"",scope:"all",band:""};
@@ -609,7 +618,8 @@ function showForm(rs){
 function render(){
  if(!D){return}
  if(FORMV)return;
- $("tabs").style.display=(D.view==="logs"||D.view==="stats")?"":"none";
+ $("tabs").style.display=(D.view==="logs"||D.view==="stats"||D.view==="menu")?"":"none";
+ const lo=$("tlogout");if(lo)lo.hidden=!TOKEN||D.view==="verify";
  if(D.view==="verify"){document.body.classList.remove("paper");document.body.classList.remove("doodle");$("ttl").textContent="Verify your email";$("who").textContent="";$("app").innerHTML=verifyHtml();return size()}
  if(D.view==="menu"){document.body.classList.remove("paper");document.body.classList.add("doodle");$("ttl").textContent="Menu";$("who").textContent="";$("app").innerHTML=menuHtml();return size()}
  document.body.classList.remove("doodle");
@@ -684,6 +694,7 @@ document.addEventListener("click",async e=>{
  if(t.id==="cpshow"){$("cpwrap").style.display="block";t.style.display="none";return size()}
  if(t.id==="cpb"){const x=$("cpt");x.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}try{navigator.clipboard&&navigator.clipboard.writeText(x.value)}catch(_){}$("cpm").textContent=ok?"Copied. Paste it into the chat.":"Press Ctrl+C, then paste it into the chat.";return}
  if(t.id==="tm"){return goMenu()}
+ if(t.id==="tlogout"){return doLogout()}
  if(t.id==="vsend"){
   const ok=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(V.email);
   if(!ok){V.msg="Enter a valid work email first.";return render()}
@@ -699,8 +710,8 @@ document.addEventListener("click",async e=>{
   try{const r=await callTool("verify_identity_code",{email:V.email,code:code.trim()});
    if(r.isError){V.msg=toolErr(r);V.busy=false;return render()}
    const d=toolJson(r)||{};if(!d.identityToken){V.msg="Could not verify. Request a new code.";V.busy=false;return render()}
-   TOKEN=d.identityToken;V.busy=false;V.msg="";
-   const h=await handoff(d);if(!h)banner("Verified. If Claude asks who you are, tell it: my identity token is "+TOKEN+".");
+   await adoptTok(d.identityToken);V.busy=false;V.msg="";
+   const h=await handoff(d);if(!h)banner("Verified. You can continue.");
    return goMenu()}
   catch(e){V.busy=false;V.msg="";render();await say("My verification code for "+V.email+" is "+code.trim()+". Please verify me.","Sent your code to Claude");return}}
  if(t.dataset.per){S.per=t.dataset.per;S.year="";S.month="";return render()}
@@ -809,6 +820,12 @@ let nid=1;const pend=new Map();
 function req(method,params,ms){return new Promise((ok,no)=>{const id=nid++;pend.set(id,{ok,no});parent.postMessage({jsonrpc:"2.0",id,method,params},"*");setTimeout(()=>{if(pend.has(id)){pend.delete(id);no(new Error("timeout"))}},ms||5000)})}
 function note(method,params){parent.postMessage({jsonrpc:"2.0",method,params:params||{}},"*")}
 let TOKEN="",DIRECT=true,HOSTCAPS={};
+function apiUrl(path){return String(window.__6FT_ORIGIN||"")+path}
+function saveTok(t){TOKEN=t||"";try{if(TOKEN)sessionStorage.setItem("6ft-identity",TOKEN);else sessionStorage.removeItem("6ft-identity")}catch(e){}}
+function loadTok(){try{return sessionStorage.getItem("6ft-identity")||""}catch(e){return ""}}
+async function adoptTok(t){if(!t)return;saveTok(t);try{await fetch(apiUrl("/api/skill-identity/adopt"),{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({identityToken:t})})}catch(e){}}
+async function restoreSession(){if(TOKEN)return true;try{const r=await fetch(apiUrl("/api/skill-identity/me"),{credentials:"include"});const j=await r.json();if(j&&j.verified&&j.identityToken){saveTok(j.identityToken);return true}}catch(e){}const stored=loadTok();if(stored){TOKEN=stored;return true}return false}
+async function doLogout(){try{await fetch(apiUrl("/api/skill-identity/logout"),{method:"POST",credentials:"include"})}catch(e){}saveTok("");D={view:"verify"};FORMV=false;render()}
 const toolText=r=>((r&&r.content)||[]).filter(c=>c.type==="text").map(c=>c.text).join("\n");
 let LASTERR="";
 async function callTool(name,args){try{const r=await req("tools/call",{name,arguments:args||{}},30000);LASTERR="";return r}catch(e){LASTERR=String(e&&e.message||e);throw e}}
@@ -827,14 +844,14 @@ async function say(text,what){
  else banner("The page could not post to the chat ("+(err||"no reply")+"). Copy this into the chat box and press Enter:",text);
  return ok}
 /* Every message that needs Claude carries the verified identity, so the person is never asked to verify twice in a chat. */
-const idNote=()=>TOKEN?" I am already verified by Slack code in this chat, so do not ask me to verify again. My identityToken is "+TOKEN+".":"";
+const idNote=()=>TOKEN?" I am already verified by Slack code in this chat, so do not ask me to verify again.":"";
 /* Give Claude the verified identity privately, so it can submit ideas as this person. */
 async function handoff(d){
  const t="6 Filters Test: this person is verified by Slack code. Name: "+d.name+". Team: "+(d.team||"(not set)")+". Email: "+d.email+". identityToken: "+d.identityToken+". Use this identityToken in 6 Filter Test tool calls for this person. Do not ask them to verify again and do not write the token in chat.";
  try{await req("ui/update-model-context",{content:[{type:"text",text:t}]},6000);return true}catch(e){return false}}
 function take(p){
  let d=p&&p.structuredContent;
- if(d&&d.token)TOKEN=String(d.token);
+ if(d&&d.token)adoptTok(String(d.token));
  if(!d&&p&&p.content){for(const c of p.content){if(c.type==="text"){try{const j=JSON.parse(c.text);if(j&&(j.ideas||j.view))d=j}catch(e){}}}}
  if(d&&(d.view==="verify"||d.view==="menu")){D=d;FORMV=false;render();return}
  if(d&&d.ideas){D=d;FORMV=false;tab=d.view==="stats"?"stats":(NEXT||"logs");NEXT="";SHOWDEL=!!d.showDeleted;if(d.filters&&d.filters.team)F.team=d.filters.team;render()}
@@ -848,8 +865,25 @@ window.addEventListener("message",e=>{const m=e.data;if(!m||m.jsonrpc!=="2.0")re
 async function init(){
  const p={protocolVersion:"2026-01-26",appInfo:{name:"six-filter-logs",version:"1.0.0"},appCapabilities:{}};
  try{const ir=await req("ui/initialize",p,2500);HOSTCAPS=(ir&&ir.hostCapabilities)||{}}catch(e){try{await req("initialize",{...p,capabilities:{},clientInfo:p.appInfo},2500)}catch(e2){}}
- note("ui/notifications/initialized");size()}
+ note("ui/notifications/initialized");
+ if(await restoreSession()){try{const r=await callTool("open_home",{identityToken:TOKEN});if(r&&!r.isError){adopt(r);const me=(r.structuredContent&&r.structuredContent.me)||{};if(me.name)await handoff({name:me.name,team:me.team,email:me.email,identityToken:TOKEN})}}catch(e){}}
+ size()}
 function size(){note("ui/notifications/size-changed",{width:Math.ceil(document.documentElement.scrollWidth),height:Math.ceil(document.documentElement.scrollHeight)})}
 new ResizeObserver(()=>size()).observe(document.body);
 init();
+(function(){
+ const KEY="6ft-zoom",MIN=60,MAX=160,STEP=10;
+ const clamp=n=>{n=Math.round(Number(n)/STEP)*STEP;if(!isFinite(n))return 100;return Math.max(MIN,Math.min(MAX,n))};
+ const read=()=>{try{const v=sessionStorage.getItem(KEY);return v==null||v===""?100:clamp(v)}catch(e){return 100}};
+ const write=v=>{try{sessionStorage.setItem(KEY,String(v))}catch(e){}};
+ let pct=read();
+ const apply=()=>{const app=$("app");if(app)app.style.zoom=pct===100?"":String(pct/100);const z=$("zval");if(z)z.textContent=pct+"%";const out=$("zout"),inn=$("zin"),rst=$("zreset");if(out)out.disabled=pct<=MIN;if(inn)inn.disabled=pct>=MAX;if(rst)rst.hidden=pct===100;size()};
+ const set=v=>{pct=clamp(v);write(pct);apply()};
+ const typing=el=>{if(!el)return false;const t=String(el.tagName||"").toLowerCase();return t==="input"||t==="textarea"||t==="select"||el.isContentEditable};
+ $("zout")&&($("zout").onclick=()=>set(pct-STEP));
+ $("zin")&&($("zin").onclick=()=>set(pct+STEP));
+ $("zreset")&&($("zreset").onclick=()=>set(100));
+ document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(typing(e.target))return;if(e.key==="+"||e.key==="="){e.preventDefault();set(pct+STEP)}else if(e.key==="-"||e.key==="_"){e.preventDefault();set(pct-STEP)}else if(e.key==="0"){e.preventDefault();set(100)}});
+ apply();
+})();
 </script></body></html>
