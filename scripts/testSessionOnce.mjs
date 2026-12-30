@@ -177,5 +177,6 @@ await assert.rejects(() => callSkillTool(shared, "list_my_ideas", { identityToke
 await query(`UPDATE sf_identity_session SET verified_at = NOW() - INTERVAL '13 hours', expires_at = NOW() - INTERVAL '1 hour', created_at = NOW() - INTERVAL '13 hours' WHERE token_hash = $1`, [hash]).catch(() => {});
 
 console.log("testSessionOnce: PASS");
+await query("SET search_path TO public");
 await suite.drop();
 process.exit(0);
