@@ -6,6 +6,7 @@
     "lib/appRoutes.js",
     "lib/auth.js",
     "lib/authApi.js",
+    "lib/backupExportApi.js",
     "lib/backupPlan.js",
     "lib/bhReview.js",
     "lib/callAnthropic.js",
