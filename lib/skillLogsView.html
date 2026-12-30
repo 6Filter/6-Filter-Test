@@ -823,9 +823,10 @@ let TOKEN="",DIRECT=true,HOSTCAPS={};
 function apiUrl(path){return String(window.__6FT_ORIGIN||"")+path}
 function saveTok(t){TOKEN=t||"";try{if(TOKEN)sessionStorage.setItem("6ft-identity",TOKEN);else sessionStorage.removeItem("6ft-identity")}catch(e){}}
 function loadTok(){try{return sessionStorage.getItem("6ft-identity")||""}catch(e){return ""}}
-async function adoptTok(t){if(!t)return;saveTok(t);try{await fetch(apiUrl("/api/skill-identity/adopt"),{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({identityToken:t})})}catch(e){}}
-async function restoreSession(){if(TOKEN)return true;try{const r=await fetch(apiUrl("/api/skill-identity/me"),{credentials:"include"});const j=await r.json();if(j&&j.verified&&j.identityToken){saveTok(j.identityToken);return true}}catch(e){}const stored=loadTok();if(stored){TOKEN=stored;return true}return false}
-async function doLogout(){try{await fetch(apiUrl("/api/skill-identity/logout"),{method:"POST",credentials:"include"})}catch(e){}saveTok("");D={view:"verify"};FORMV=false;render()}
+async function fetchJson(path,opts){const c=new AbortController();const timer=setTimeout(()=>c.abort(),2500);try{const r=await fetch(apiUrl(path),Object.assign({credentials:"include",signal:c.signal},opts||{}));return await r.json()}finally{clearTimeout(timer)}}
+async function adoptTok(t){if(!t)return;saveTok(t);try{await fetchJson("/api/skill-identity/adopt",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({identityToken:t})})}catch(e){}}
+async function restoreSession(){if(TOKEN)return true;try{const j=await fetchJson("/api/skill-identity/me");if(j&&j.verified&&j.identityToken){saveTok(j.identityToken);return true}}catch(e){}const stored=loadTok();if(stored){TOKEN=stored;return true}return false}
+async function doLogout(){try{await fetchJson("/api/skill-identity/logout",{method:"POST"})}catch(e){}saveTok("");D={view:"verify"};FORMV=false;render()}
 const toolText=r=>((r&&r.content)||[]).filter(c=>c.type==="text").map(c=>c.text).join("\n");
 let LASTERR="";
 async function callTool(name,args){try{const r=await req("tools/call",{name,arguments:args||{}},30000);LASTERR="";return r}catch(e){LASTERR=String(e&&e.message||e);throw e}}
@@ -866,7 +867,7 @@ async function init(){
  const p={protocolVersion:"2026-01-26",appInfo:{name:"six-filter-logs",version:"1.0.0"},appCapabilities:{}};
  try{const ir=await req("ui/initialize",p,2500);HOSTCAPS=(ir&&ir.hostCapabilities)||{}}catch(e){try{await req("initialize",{...p,capabilities:{},clientInfo:p.appInfo},2500)}catch(e2){}}
  note("ui/notifications/initialized");
- if(await restoreSession()){try{const r=await callTool("open_home",{identityToken:TOKEN});if(r&&!r.isError){adopt(r);const me=(r.structuredContent&&r.structuredContent.me)||{};if(me.name)await handoff({name:me.name,team:me.team,email:me.email,identityToken:TOKEN})}}catch(e){}}
+ if(await restoreSession()&&(!D||D.view==="verify")){try{const r=await callTool("open_home",{identityToken:TOKEN});if(r&&!r.isError){adopt(r);const me=(r.structuredContent&&r.structuredContent.me)||{};if(me.name)await handoff({name:me.name,team:me.team,email:me.email,identityToken:TOKEN})}}catch(e){}}
  size()}
 function size(){note("ui/notifications/size-changed",{width:Math.ceil(document.documentElement.scrollWidth),height:Math.ceil(document.documentElement.scrollHeight)})}
 new ResizeObserver(()=>size()).observe(document.body);
