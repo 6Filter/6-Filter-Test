@@ -105,9 +105,11 @@ export default function SpecPage({ onEnterProposition, onOpenLogs, onOpenStats, 
             const cut = title.indexOf(" ");
             return (
             <button key={key} type="button" className="home-card" data-testid={`home-${key}`} onClick={go}>
-              <i className="home-num">{title.slice(0, cut)}</i>
-              <b>{title.slice(cut + 1)}</b>
-              <span>{text}</span>
+              <span className="home-face">
+                <i className="home-num">{title.slice(0, cut)}</i>
+                <b>{title.slice(cut + 1)}</b>
+                <span>{text}</span>
+              </span>
             </button>
             );
           })}
@@ -224,19 +226,17 @@ export default function SpecPage({ onEnterProposition, onOpenLogs, onOpenStats, 
 const SPEC_CSS = `
 .spec-page{background:#170C25;color:#F3EAF8;margin:0 -28px -48px;min-height:calc(100vh - 88px);}
 .screen-spec .spec-page{margin:0;}
-.home-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;padding:24px 32px 28px;background-color:#FFFDF6;background-image:radial-gradient(#D9D2C3 1px,transparent 1px);background-size:22px 22px;}
-.home-card{position:relative;display:flex;flex-direction:column;gap:6px;min-height:112px;padding:16px;text-align:left;border:0;border-radius:22px 26px 18px 24px;background:#FFFFFF;color:#2A2A2A;font:inherit;cursor:pointer;box-shadow:none;}
-.home-card:before{content:"";position:absolute;inset:0;border:3px solid #2A2A2A;border-radius:22px 26px 18px 24px;filter:url(#doodle-wobble);pointer-events:none;}
-.home-card:hover,.home-card:focus-visible{outline:2px solid #2A2A2A;outline-offset:2px;}
-.home-num{font:700 14px Inter,sans-serif;font-style:normal;opacity:.7;color:#2A2A2A;}
-.home-card b{font:700 44px/1 Caveat,cursive;color:#2A2A2A;}
-.home-card span{font:15px/1.5 Inter,sans-serif;color:#555;}
-.home-card[data-testid="home-submit"]{background:#FFE66D;color:#2A2A2A;}
-.home-card[data-testid="home-submit"] b,.home-card[data-testid="home-submit"] span,.home-card[data-testid="home-submit"] .home-num{color:#2A2A2A;}
-.home-card:nth-child(2){transform:rotate(-1deg);}
-.home-card:nth-child(3){transform:rotate(1deg);}
-@media (max-width:900px){.home-menu{grid-template-columns:repeat(2,minmax(0,1fr));padding:16px;}}
-@media (max-width:700px){.home-menu{grid-template-columns:1fr;}.home-card:nth-child(2){transform:rotate(-0.5deg);}.home-card:nth-child(3){transform:rotate(0.5deg);}.home-card:before{filter:none;}}
+.home-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;padding:24px 32px 28px;color:#1F1D1A;background-color:#EDEBE6;background-image:radial-gradient(ellipse at 20% 10%,#FFFFFF 0,transparent 50%),linear-gradient(120deg,#EDEBE6,#CFCBC2 60%,#E6E2D9);}
+.home-card{position:relative;display:block;width:100%;padding:0;text-align:left;border:0;border-radius:6px;background:transparent;color:#1F1D1A;font:inherit;cursor:pointer;box-shadow:none;}
+.home-face{position:relative;display:flex;flex-direction:column;gap:6px;min-height:168px;padding:22px 22px 24px;border-radius:6px;overflow:hidden;background:linear-gradient(115deg,#FFFFFF 0%,#F2EFE9 40%,#E4DFD4 60%,#FFFFFF 100%);box-shadow:0 2px 0 #B9B3A5,0 16px 28px -8px rgba(0,0,0,0.35);transition:transform 160ms ease,box-shadow 160ms ease;}
+.home-face:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(72deg,transparent 0 18px,rgba(120,110,95,0.07) 18px 19px,transparent 19px 41px);pointer-events:none;}
+.home-card:hover .home-face,.home-card:focus-visible .home-face{transform:translateY(-2px);box-shadow:0 2px 0 #B9B3A5,0 22px 34px -10px rgba(0,0,0,0.4);}
+.home-card:focus-visible{outline:2px solid #1F1D1A;outline-offset:3px;}
+.home-num{position:relative;z-index:1;font:700 14px Inter,sans-serif;font-style:normal;color:#8A7F6B;}
+.home-card b{position:relative;z-index:1;font:800 34px/1.1 Fraunces,serif;color:#1F1D1A;}
+.home-face>span{position:relative;z-index:1;font:16px/1.5 Inter,sans-serif;color:#4A463E;}
+.home-card[data-testid="home-submit"] .home-face{background:linear-gradient(115deg,#FFF8DA,#EFE3B3 50%,#FFF8DA);}
+@media (max-width:700px){.home-menu{grid-template-columns:1fr;gap:18px;padding:16px;}}
 .spec-cta-banner{
   background:linear-gradient(120deg,#3D0A6E 0%,#6A1260 100%);
   padding:28px 32px;

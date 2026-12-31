@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>6 Filters Test - logs and stats</title>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fraunces:wght@800&family=Inter:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:#fff;--card:#faf8f3;--bd:#d9d2c3;--tx:#222;--mu:#6b6558;--ac:#8a4b1f;--go:#1f7a3d;--wa:#b7791f;--ng:#b3261e;--in:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#1f1d1a;--card:#2a2723;--bd:#4a453d;--tx:#efeae0;--mu:#a79f90;--ac:#e0a070;--go:#5cc27f;--wa:#e0b050;--ng:#ff8a80;--in:#1f1d1a}}
@@ -41,22 +41,29 @@ td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}tr.row{c
 @media(max-width:600px){.draft-actions,.draft-actions-right{flex-direction:column;flex-wrap:nowrap;align-items:stretch;width:100%;margin-left:0}.draft-actions .btn{width:100%}}
 .hb{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:12px}.hb .l{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb .t{flex:1;display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bd)}.hb .n{width:78px;text-align:right;color:var(--mu)}
 .note{color:var(--mu);font-size:12px;padding:10px 0}
-.menu3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:10px}
-.mc{position:relative;display:flex;flex-direction:column;justify-content:flex-start;text-align:left;border:0;background:#FFFFFF;color:#2A2A2A;border-radius:22px 26px 18px 24px;padding:14px;font:inherit;cursor:pointer;box-shadow:none;min-height:112px}
-.mc:hover{outline:2px solid #2A2A2A;outline-offset:2px}
-.mc .num{font:700 14px Inter,sans-serif;opacity:.7;color:#2A2A2A}
-.mc b{display:block;font:700 44px/1 Caveat,cursive;margin:2px 0 6px;color:#2A2A2A}
-.mc span{color:#555;font:15px/1.5 Inter,sans-serif}
-.mc[data-go="submit"]{background:#FFE66D;color:#2A2A2A}
-.mc[data-go="submit"] b,.mc[data-go="submit"] span,.mc[data-go="submit"] .num{color:#2A2A2A}
-.menu3 .mc:nth-child(2){transform:rotate(-1deg)}
-.menu3 .mc:nth-child(3){transform:rotate(1deg)}
-.mc:before{content:"";position:absolute;inset:-3px;border:3px solid #2A2A2A;border-radius:22px 26px 18px 24px;filter:url(#doodle-wobble);pointer-events:none}
-body.doodle{background-color:#FFFDF6;background-image:radial-gradient(#D9D2C3 1px,transparent 1px);background-size:22px 22px;color:#2A2A2A;font-family:Inter,sans-serif}
-body.doodle h1{font:700 60px/1 Caveat,cursive;color:#E4572E}
-body.doodle .doodle-verified{background:#FFFFFF;border:3px solid #2A2A2A;border-radius:22px 18px 24px 16px;padding:18px 22px;color:#2A2A2A;font:15px Inter,sans-serif}
+.menu3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:18px}
+.mc{position:relative;display:block;width:100%;text-align:left;border:0;background:transparent;color:#1F1D1A;border-radius:6px;padding:0;font:inherit;cursor:pointer;box-shadow:none;min-height:0}
+.mc-face{position:relative;display:flex;flex-direction:column;justify-content:flex-start;gap:6px;min-height:168px;padding:22px 22px 24px;border-radius:6px;overflow:hidden;background:linear-gradient(115deg,#FFFFFF 0%,#F2EFE9 40%,#E4DFD4 60%,#FFFFFF 100%);box-shadow:0 2px 0 #B9B3A5,0 16px 28px -8px rgba(0,0,0,0.35);transition:transform 160ms ease,box-shadow 160ms ease}
+.mc-face:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(72deg,transparent 0 18px,rgba(120,110,95,0.07) 18px 19px,transparent 19px 41px);pointer-events:none}
+.mc:hover .mc-face,.mc:focus-visible .mc-face{transform:translateY(-2px);box-shadow:0 2px 0 #B9B3A5,0 22px 34px -10px rgba(0,0,0,0.4)}
+.mc:focus-visible{outline:2px solid #1F1D1A;outline-offset:3px}
+.mc .num{position:relative;z-index:1;font:700 14px Inter,sans-serif;font-style:normal;color:#8A7F6B}
+.mc b{position:relative;z-index:1;display:block;font:800 34px/1.1 Fraunces,serif;margin:2px 0 6px;color:#1F1D1A}
+.mc-face>span{position:relative;z-index:1;color:#4A463E;font:16px/1.5 Inter,sans-serif}
+.mc[data-go="submit"] .mc-face{background:linear-gradient(115deg,#FFF8DA,#EFE3B3 50%,#FFF8DA)}
+body.doodle{color:#1F1D1A;font-family:Inter,sans-serif;min-height:100vh;background-color:#EDEBE6;background-image:radial-gradient(ellipse at 20% 10%,#FFFFFF 0,transparent 50%),linear-gradient(120deg,#EDEBE6,#CFCBC2 60%,#E6E2D9)}
+body.doodle h1{font:800 42px/1.05 Fraunces,serif;color:#1F1D1A;text-align:left}
+body.doodle .top{align-items:flex-start}
+body.doodle .tabs{display:flex;flex-wrap:wrap;gap:8px}
+body.doodle .tabs button{background:#FFFFFF;color:#1F1D1A;border:0;box-shadow:0 2px 0 #B9B3A5,0 8px 16px rgba(0,0,0,0.2)}
+body.doodle .tabs button.on{background:#1F1D1A;color:#F3EFE7}
+body.doodle #tlogout{background:#8A7F6B;color:#FFFFFF}
+body.doodle .zoom-btn{background:#FFFFFF;border:0;color:#1F1D1A;box-shadow:0 2px 0 #B9B3A5,0 6px 10px rgba(0,0,0,0.2)}
+body.doodle .zoom-readout,body.doodle .zoom-reset{color:#4A463E}
+body.doodle .doodle-verified{background:#FFFFFF;border:0;border-radius:6px;padding:18px 22px;color:#1F1D1A;font:15px Inter,sans-serif;box-shadow:0 2px 0 #B9B3A5,0 10px 18px rgba(0,0,0,0.15)}
 body.doodle .doodle-verified b{font-weight:700}
-body.doodle .doodle-verified .mu{color:#2A2A2A;font:15px Inter,sans-serif}
+body.doodle .doodle-verified .mu{color:#1F1D1A;font:15px Inter,sans-serif}
+@media(max-width:700px){body.doodle .tabs{width:100%}body.doodle .zoom-control{order:4;width:100%;margin-top:4px}.menu3{grid-template-columns:1fr;gap:18px}body.doodle h1{font-size:34px}}
 body.paper{background:linear-gradient(#F7F4EE,#E7E1D6);color:#2A2722;min-height:100vh}
 body.paper .sub,body.paper .mu,body.paper h1{color:#2A2722}
 body.paper .sub{color:#5E5548}
@@ -153,7 +160,7 @@ body.paper .tag.GO{background:#4E8F62;color:#fff}
 body.paper .pill{background:#F3EEE3;color:#2A2722;border-color:#F3EEE3}
 body.paper .pill.on{background:#2A2722;color:#F7F4EE;border-color:#2A2722}
 @media(max-width:900px){.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:700px){.fgrid{grid-template-columns:1fr}.fgrid .fgrp:nth-child(2){margin-top:0}.menu3{grid-template-columns:1fr}.menu3 .mc:nth-child(2){transform:rotate(-0.5deg)}.menu3 .mc:nth-child(3){transform:rotate(0.5deg)}.mc:before{filter:none}}
+@media(max-width:700px){.fgrid{grid-template-columns:1fr}.fgrid .fgrp:nth-child(2){margin-top:0}.menu3{grid-template-columns:1fr}}
 .fsel{max-height:160px;overflow:auto;border:0;border-radius:0;padding:0}.fsel label{display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid #E7E1D6}.fsel input{width:15px;height:15px;border:1.5px solid #2A2722;accent-color:#2A2722}
 body.gallery{background-color:#E9E3D6;background-image:radial-gradient(#D6CDBA 1px,transparent 1px);background-size:20px 20px;color:#222}
 .gal-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;flex-wrap:wrap;margin:4px 0 16px}
@@ -602,10 +609,10 @@ function menuHtml(){
   +'<div class="sec"><h3>Select your team</h3><p class="mu" style="margin:0 0 8px">We do not have your team on record. Pick it once from the list; it is remembered, and it decides where your ideas show up for your team lead and Business Head.</p>'
   +'<div class="bar"><select id="tm2" class="q"><option value="">- select your team -</option>'+(D.teams||[]).map(t=>'<option value="'+esc(t.team)+'">'+esc(t.team)+(t.businessHead?" - Business Head: "+esc(t.businessHead):" - Business Head: not assigned yet")+'</option>').join("")+'</select><button class="btn p" id="tmgo">Confirm team</button></div><div class="mu" id="tmmsg"></div></div>';
  return '<div class="sec doodle-verified"><b>Verified</b> <span class="mu">'+esc([m.name,m.team,m.email,m.role].filter(Boolean).join(" - "))+'</span></div>'
-  +'<div class="menu3"><button class="mc" data-go="submit"><i class="num">1.</i><b>Submit an idea</b><span>Start with the input form. Claude researches it and scores it against the 6 Filters.</span></button>'
-  +'<button class="mc" data-go="logs"><i class="num">2.</i><b>Logs</b><span>The ideas you submitted. Team leads see their team, Business Heads their division, with score and verdict.</span></button>'
-  +'<button class="mc" data-go="stats"><i class="num">3.</i><b>Stats</b><span>Insights on the ideas, followed by the hierarchy view.</span></button>'
-  +'<button class="mc" data-go="features"><i class="num">4.</i><b>Features</b><span>Compare, resubmit, share, download and manage your ideas.</span></button></div>';
+  +'<div class="menu3"><button class="mc" data-go="submit"><span class="mc-face"><i class="num">1.</i><b>Submit an idea</b><span>Start with the input form. Claude researches it and scores it against the 6 Filters.</span></span></button>'
+  +'<button class="mc" data-go="logs"><span class="mc-face"><i class="num">2.</i><b>Logs</b><span>The ideas you submitted. Team leads see their team, Business Heads their division, with score and verdict.</span></span></button>'
+  +'<button class="mc" data-go="stats"><span class="mc-face"><i class="num">3.</i><b>Stats</b><span>Insights on the ideas, followed by the hierarchy view.</span></span></button>'
+  +'<button class="mc" data-go="features"><span class="mc-face"><i class="num">4.</i><b>Features</b><span>Compare, resubmit, share, download and manage your ideas.</span></span></button></div>';
 }
 let FORMV=false;
 function showForm(rs){
@@ -621,14 +628,14 @@ function render(){
  $("tabs").style.display=(D.view==="logs"||D.view==="stats"||D.view==="menu")?"":"none";
  const lo=$("tlogout");if(lo)lo.hidden=!TOKEN||D.view==="verify";
  if(D.view==="verify"){document.body.classList.remove("paper");document.body.classList.remove("doodle");$("ttl").textContent="Verify your email";$("who").textContent="";$("app").innerHTML=verifyHtml();return size()}
- if(D.view==="menu"){document.body.classList.remove("paper");document.body.classList.add("doodle");$("ttl").textContent="Menu";$("who").textContent="";$("app").innerHTML=menuHtml();return size()}
+ if(D.view==="menu"){document.body.classList.remove("paper");document.body.classList.add("doodle");$("ttl").textContent="Menu";$("who").textContent="";$("tm").className="on";$("tl").className="";$("ts").className="";$("tf").className="";$("app").innerHTML=menuHtml();return size()}
  document.body.classList.remove("doodle");
  $("who").textContent=D.me.name?(D.me.name+(D.me.team?" - "+D.me.team:"")+(D.me.canSeeAll?" - sees all ideas":"")+(D.me.verified?"":" - not verified by Slack code")):"";
  document.body.classList.toggle("paper",tab==="features");
  document.body.classList.toggle("gallery",tab==="logs");
  document.body.classList.toggle("stats",tab==="stats");
  $("ttl").textContent=tab==="logs"?"Logs":tab==="features"?"Features":"Stats";
- $("tl").className=tab==="logs"?"on":"";$("ts").className=tab==="stats"?"on":"";$("tf").className=tab==="features"?"on":"";
+ $("tm").className="";$("tl").className=tab==="logs"?"on":"";$("ts").className=tab==="stats"?"on":"";$("tf").className=tab==="features"?"on":"";
  const keepId=document.activeElement&&(document.activeElement.id==="q"||document.activeElement.id==="logq")?document.activeElement.id:"";
  $("app").innerHTML=tab==="logs"?logs():tab==="features"?features():stats();
  if(keepId&&$(keepId)){const q=$(keepId);q.focus();q.setSelectionRange(q.value.length,q.value.length)}
